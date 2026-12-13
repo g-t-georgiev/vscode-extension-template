@@ -4,8 +4,8 @@ import * as assert from "node:assert";
 import * as vscode from "vscode";
 
 const EXTENSION_ID = "g-t-georgiev.vscode-extension-template-sample";
-const COMMAND = "extensionTemplateSample.sayHello";
-const RESET = "extensionTemplateSample.resetCount";
+const COMMAND = "vscodeExtensionTemplateSample.sayHello";
+const RESET = "vscodeExtensionTemplateSample.resetCount";
 
 suite("Sample extension", () => {
   suiteSetup(async () => {

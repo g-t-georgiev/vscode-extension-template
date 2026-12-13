@@ -5,6 +5,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
+    "init": "bun template/init.ts",
     "check": "vp check && tsc -b",
     "test": "vp test",
     "build:extension": "bun scripts/build-extension.ts",

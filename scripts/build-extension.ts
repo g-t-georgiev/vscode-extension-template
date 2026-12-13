@@ -8,6 +8,9 @@
  *   bun run build:extension --out <dir>         write to <dir> instead of dist-extension/
  *   bun run build:extension --tests             also bundle the host tests into <out>/test
  *
+ * With the webview module (`extension/webview.config.ts`), the webview page is built into
+ * `<out>/unpacked/webview`.
+ *
  * The extension folder is assembled in `<out>/unpacked`, which is also what
  * `code --extensionDevelopmentPath=dist-extension/unpacked` (and .vscode/launch.json) runs.
  */
@@ -18,6 +21,7 @@ import { parseArgs } from "node:util";
 // Programmatic `vsce package`: it validates the manifest and applies .vscodeignore (types in
 // scripts/vsce.d.ts).
 import { createVSIX } from "@vscode/vsce";
+import { build } from "vite-plus";
 import { build as pack } from "vite-plus/pack";
 import { appVersion, extensionManifest, readJson, vsixName, type Project } from "./versions.ts";
 
@@ -61,6 +65,11 @@ await pack({
   define: { __APP_VERSION__: JSON.stringify(appVersion(version, root)) },
   deps: { neverBundle: ["vscode"] },
 });
+
+// The webview page, when the project has one.
+const webviewConfig = at("extension/webview.config.ts");
+if (existsSync(webviewConfig))
+  await build({ configFile: webviewConfig, build: { outDir: join(unpacked, "webview") } });
 
 writeFileSync(join(unpacked, "package.json"), `${JSON.stringify(manifest, null, 2)}\n`);
 copyFileSync(at("extension/README.md"), join(unpacked, "README.md"));

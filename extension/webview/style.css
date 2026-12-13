@@ -1,0 +1,27 @@
+/* Colours and fonts come from the editor's theme (--vscode-* variables), so the page follows
+   light, dark and high-contrast themes without its own palette. */
+body {
+  margin: 0;
+  padding: 8px;
+  color: var(--vscode-editor-foreground);
+  background: var(--vscode-editor-background);
+  font-family: var(--vscode-editor-font-family);
+  font-size: var(--vscode-editor-font-size);
+}
+
+textarea {
+  box-sizing: border-box;
+  width: 100%;
+  height: calc(100vh - 16px);
+  padding: 8px;
+  resize: none;
+  color: var(--vscode-input-foreground);
+  background: var(--vscode-input-background);
+  border: 1px solid var(--vscode-input-border, var(--vscode-contrastBorder, transparent));
+  font: inherit;
+}
+
+textarea:focus {
+  outline: 1px solid var(--vscode-focusBorder);
+  outline-offset: -1px;
+}
