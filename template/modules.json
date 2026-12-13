@@ -12,6 +12,7 @@
         "extension/src/webviewHtml.test.ts",
         "extension/test/host/sampleEditor.host.ts",
         "extension/test/fixtures/hello.sample",
+        "extension/test/smoke/sampleEditor.smoke.ts",
         "src/shared/protocol.ts",
         "src/shared/textEdits.ts",
         "src/shared/textEdits.test.ts"

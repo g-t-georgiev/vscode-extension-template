@@ -2,7 +2,13 @@
 
 The shared core for VS Code extensions: tooling, build, tests and packaging, around a small working sample extension. A repo made from this template starts with the same setup as its siblings, and later improvements to the core reach it as plain diffs, because core files hold no project names (the identity lives in `template/project.json` and `extension/package.json`).
 
-Status: phase 6 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init` and the webview module).
+Status: phase 7 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init`, the webview module and the smoke tests).
+
+## Smoke tests
+
+`bun run test:smoke` builds the extension into a temporary folder and opens a real VS Code window for each theme (dark, light, high contrast dark and light), with a fresh profile and workspace. It runs every `extension/test/smoke/*.smoke.ts` scenario in it with real mouse and keyboard input over the DevTools protocol, which also reaches into webviews. Every webview must load without a CSP violation or console error. Each run picks its own DevTools port and writes screenshots to its own `test-results/smoke/<time>-<pid>/`, so several runs (checkouts, agents) can go at once. It needs a desktop session, so CI doesn't run it.
+
+A scenario is a module whose default export names the settings and workspace files it needs and a `run` that drives the window (`harness.ts`: `vs.command`, `vs.quickOpen`, `vs.webview(predicate)`, `webview.click`, `check`, `screenshot`). `SMOKE_THEMES=dark,light` limits the themes.
 
 ## Starting a new extension
 
@@ -29,6 +35,7 @@ Optional parts are whole files and folders, listed in `template/modules.json` wi
 | `bunx vp test run`        | Unit tests (colocated `*.test.ts`).                                                                         |
 | `bun run build:extension` | Bundle the extension and pack `dist-extension/<name>-<version>.vsix`.                                       |
 | `bun run test:host`       | Host tests (`extension/test/host/*.host.ts`) in a downloaded VS Code (`VSCODE_TEST_VERSION`).               |
+| `bun run test:smoke`      | Smoke tests (`extension/test/smoke/*.smoke.ts`): a real window, real input, four themes. Local only.        |
 | `bun run setup:repo`      | Compare the repo's GitHub settings with the template's; `--apply` changes them, `--check` exits 1 on drift. |
 | `bun run skills:sync`     | Copy the agent skills from `.agents/skills/` to `.claude/skills/` (a unit test fails when they differ).     |
 
