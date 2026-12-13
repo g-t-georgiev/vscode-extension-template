@@ -7,6 +7,7 @@ The rules for coding agents (Claude Code reads them through `CLAUDE.md`). The bl
 ## Commands
 
 - **Vite+** (`vp`) formats (Oxfmt), lints (Oxlint), type-checks, tests (Vitest) and bundles; **Bun** is the package manager and runtime (version pinned in `packageManager`). TypeScript is strict with `erasableSyntaxOnly` and `verbatimModuleSyntax`: no enums, no parameter properties, `import type` for types.
+- `bun run init` turns a fresh copy of the template into a project, once (identity, modules; see `template/modules.json`). Lines ending in a `module:<name>` comment belong to that module: keep the marker when editing them.
 - `bun install`; `bun run check` (format, lint and type-aware checks, then `tsc -b` over every tsconfig; must pass before committing); `bunx vp test run` (unit tests, once; `bun run test` watches); `bun run build:extension` (packs `dist-extension/<name>-<version>.vsix`; `--version`, `--pre-release`, `--tests`); `bun run test:host` (host tests in a downloaded VS Code, `VSCODE_TEST_VERSION` picks it).
 - Imports come from `vite-plus` (lint enforces it): `import { defineConfig } from "vite-plus"`, tests from `vite-plus/test`.
 - Git hooks (`.vite-hooks/`; enable once per clone with `bun run hooks:install`): pre-commit runs `vp staged` (`vp check --fix` on the staged files), pre-push runs `bun run check` and `bunx vp test run`. Don't skip them (`--no-verify`) unless asked.

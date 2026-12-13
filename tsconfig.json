@@ -6,10 +6,11 @@
   },
   // The root project is the repo tooling (Vite+ config, template machinery); every other
   // environment has its own project, and `tsc -b` (in `bun run check`) checks them all.
-  "include": ["vite.config.ts", "template/**/*.ts"],
+  "include": ["vite.config.ts", "extension/*.config.ts", "template/**/*.ts"],
   "references": [
     { "path": "src/shared" },
     { "path": "extension/src" },
+    { "path": "extension/webview" }, // module:webview
     { "path": "extension/test" },
     { "path": "scripts" }
   ]

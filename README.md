@@ -2,7 +2,22 @@
 
 The shared core for VS Code extensions: tooling, build, tests and packaging, around a small working sample extension. A repo made from this template starts with the same setup as its siblings, and later improvements to the core reach it as plain diffs, because core files hold no project names (the identity lives in `template/project.json` and `extension/package.json`).
 
-Status: phase 5 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script and the agent rules).
+Status: phase 6 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init` and the webview module).
+
+## Starting a new extension
+
+1. Create a repository from this template (**Use this template**), clone it, and run `bun install` and `bun run hooks:install`.
+2. `bun run init --name my-extension --display-name "My Extension" [--publisher <id>] [--repo owner/name] [--modules webview|none]`. It writes the identity into `template/project.json` and the seed files, deletes the modules you didn't choose, and starts the version history at 0.0.0. Running it again with the same options does nothing; other options need `--force`.
+3. `bun run check && bunx vp test run`, commit, and open the first pull request.
+4. `bun run setup:repo --apply` for the GitHub settings; it lists the steps that stay manual (stores, trusted publishing).
+
+### Modules
+
+Optional parts are whole files and folders, listed in `template/modules.json` with the manifest keys, scripts, dependencies and `.gitignore` lines they own; lines in shared files that belong to a module end in a `module:<name>` comment. Core files never change with the modules: they check whether a module's files exist.
+
+| Module    | What it adds                                                                                                                                                                 |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `webview` | A custom text editor for `*.sample` files in a webview: a CSP with a nonce, a typed protocol and minimal text edits in `src/shared`, built by `extension/webview.config.ts`. |
 
 ## Commands
 

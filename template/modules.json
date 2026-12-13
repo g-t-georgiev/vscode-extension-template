@@ -1,0 +1,27 @@
+{
+  "$comment": "Optional modules: whole files and folders, plus the manifest keys, package.json scripts and dependencies, .gitignore lines and marked lines (ending in a `module:<name>` comment) they own. `bun run init` deletes what the modules not chosen own; core files check whether a module's files exist instead of being edited.",
+  "modules": {
+    "webview": {
+      "description": "A custom text editor in a webview: a CSP with a nonce, a typed protocol in src/shared, and minimal-edit document sync.",
+      "requires": [],
+      "paths": [
+        "extension/webview",
+        "extension/webview.config.ts",
+        "extension/src/sampleEditor.ts",
+        "extension/src/webviewHtml.ts",
+        "extension/src/webviewHtml.test.ts",
+        "extension/test/host/sampleEditor.host.ts",
+        "extension/test/fixtures/hello.sample",
+        "src/shared/protocol.ts",
+        "src/shared/textEdits.ts",
+        "src/shared/textEdits.test.ts"
+      ],
+      "manifestKeys": ["contributes.customEditors"],
+      "markedFiles": ["tsconfig.json", "extension/src/extension.ts", "extension/README.md"],
+      "scripts": [],
+      "dependencies": [],
+      "devDependencies": [],
+      "gitignore": []
+    }
+  }
+}
