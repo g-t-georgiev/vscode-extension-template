@@ -10,6 +10,7 @@
     "build:extension": "bun scripts/build-extension.ts",
     "test:host": "bun run build:extension --tests && vscode-test --config extension/.vscode-test.mjs",
     "setup:repo": "bun scripts/setup-repo.ts",
+    "skills:sync": "bun scripts/skills.ts",
     "hooks:install": "vp hooks enable",
     "hooks:status": "vp hooks status"
   },
