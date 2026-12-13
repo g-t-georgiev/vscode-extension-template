@@ -156,7 +156,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modules: [none, webview, web, "webview,web,pages"]
+        modules: [none, webview, web, "webview,web,pages,tauri"]
     env:
       MODULES: ${{ matrix.modules }}
     steps:
