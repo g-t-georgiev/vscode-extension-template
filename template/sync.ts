@@ -325,12 +325,14 @@ function readManifest(ref: string): Manifest {
   return { seeds: manifest.seeds ?? [], modules: manifest.modules ?? {} };
 }
 
+/**
+ * The files to merge: those of either version that the newer version's manifest gives the
+ * template. An older version may predate the manifest (or its seeds list), and must not make a
+ * seed file the template's.
+ */
 function ownedPaths(c: Context): string[] {
-  const owned = (ref: string, manifest: Manifest) =>
-    files(ref).filter((path) => isOwned(path, manifest, c.project.modules));
-  return [
-    ...new Set([...owned(c.fromRef, c.manifestFrom), ...owned(c.toRef, c.manifestTo)]),
-  ].sort();
+  const all = new Set([...files(c.fromRef), ...files(c.toRef)]);
+  return [...all].filter((path) => isOwned(path, c.manifestTo, c.project.modules)).sort();
 }
 
 function readProject(): Project {
