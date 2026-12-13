@@ -34,7 +34,9 @@
     "src/web/main.ts",
     "src/web/style.css",
     "src/web/public/",
-    "src-tauri/"
+    "src-tauri/",
+    "scripts/distribution.ts",
+    "scripts/distribution.test.ts"
   ],
   "modules": {
     "webview": {
@@ -101,6 +103,17 @@
         "src-tauri/target/",
         "src-tauri/gen/"
       ]
+    },
+    "github-updates": {
+      "description": "Two builds of the extension: a GitHub build attached to each GitHub Release (for an extension that updates itself from there) and a marketplace build for the stores. scripts/distribution.ts says how their manifests differ; the update check is the project's code.",
+      "requires": [],
+      "paths": ["scripts/distribution.ts", "scripts/distribution.test.ts"],
+      "manifestKeys": [],
+      "markedFiles": [],
+      "scripts": [],
+      "dependencies": [],
+      "devDependencies": [],
+      "gitignore": []
     }
   }
 }

@@ -136,11 +136,18 @@ jobs:
       - name: Package and run the host tests
         run: xvfb-run -a bun run test:host
 
+      # With the github-updates module the stores get another build than the one tested above
+      # (scripts/distribution.ts tells them apart): package it too, so a broken hook shows up
+      # here rather than at release time.
+      - name: Package the marketplace build
+        if: hashFiles('scripts/distribution.ts') != ''
+        run: bun run build:extension --marketplace --out dist-extension/marketplace
+
       - name: Upload the extension
         uses: actions/upload-artifact@v7
         with:
           name: vsix
-          path: dist-extension/*.vsix
+          path: dist-extension/**/*.vsix
           if-no-files-found: error
           retention-days: 30
 
@@ -156,7 +163,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modules: [none, webview, web, "webview,web,pages,tauri"]
+        modules: [none, webview, web, "webview,web,pages,tauri,github-updates"]
     env:
       MODULES: ${{ matrix.modules }}
     steps:

@@ -84,6 +84,7 @@ describe("the extension manifest", () => {
 
   it("names the package after the extension and version", () => {
     expect(vsixName(project.name, "0.9.0")).toBe(`${project.name}-0.9.0.vsix`);
+    expect(vsixName(project.name, "0.9.0", true)).toBe(`${project.name}-0.9.0-marketplace.vsix`);
   });
 });
 
