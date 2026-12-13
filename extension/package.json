@@ -1,0 +1,42 @@
+{
+  "name": "vscode-extension-template-sample",
+  "displayName": "Extension Template Sample",
+  "version": "0.0.0",
+  "description": "The sample extension of vscode-extension-template: a command and a status bar item.",
+  "categories": [
+    "Other"
+  ],
+  "homepage": "https://github.com/g-t-georgiev/vscode-extension-template#readme",
+  "bugs": {
+    "url": "https://github.com/g-t-georgiev/vscode-extension-template/issues"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/g-t-georgiev/vscode-extension-template.git"
+  },
+  "publisher": "g-t-georgiev",
+  "main": "./dist/extension.cjs",
+  "contributes": {
+    "commands": [
+      {
+        "command": "extensionTemplateSample.sayHello",
+        "title": "Say Hello",
+        "category": "Extension Template Sample",
+        "icon": "$(smiley)"
+      },
+      {
+        "command": "extensionTemplateSample.resetCount",
+        "title": "Reset Greeting Count",
+        "category": "Extension Template Sample"
+      }
+    ]
+  },
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "icon": "icon.png",
+  "engines": {
+    "vscode": "^1.90.0"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["node", "vscode", "mocha"],
+    "outDir": "../../node_modules/.cache/tsc/extension-test"
+  },
+  "include": ["**/*.ts"],
+  "references": [{ "path": "../../src/shared" }]
+}

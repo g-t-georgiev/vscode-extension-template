@@ -1,0 +1,30 @@
+{
+  "name": "vscode-extension-template-sample",
+  "version": "0.0.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "vp check && tsc -b",
+    "test": "vp test",
+    "build:extension": "bun scripts/build-extension.ts",
+    "test:host": "bun run build:extension --tests && vscode-test --config extension/.vscode-test.mjs",
+    "hooks:install": "vp hooks enable",
+    "hooks:status": "vp hooks status"
+  },
+  "devDependencies": {
+    "@types/mocha": "^10.0.10",
+    "@types/node": "^22.19.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-cli": "^0.0.15",
+    "@vscode/test-electron": "^3.1.0",
+    "@vscode/vsce": "^4.1.1",
+    "typescript": "~7.0.2",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+    "vite-plus": "1.9.0"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0"
+  },
+  "packageManager": "bun@1.4.5"
+}

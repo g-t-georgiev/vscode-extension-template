@@ -1,0 +1,442 @@
+name: Release
+
+# release-please keeps one "chore(release): vX.Y.Z" PR open against main with the next version
+# (the root package.json) and the changelog (extension/CHANGELOG.md, the store pages' Changelog
+# tab), computed from the Conventional Commits that reached main since the last release. Merging
+# that PR makes release-please tag vX.Y.Z and create the GitHub Release; the jobs below then
+# check that the tag equals package.json's version and goes up, package the .vsix, attach it to
+# the release and publish it. (A tag pushed with GITHUB_TOKEN starts no workflow, so the release
+# is packaged in the same run that created it.) The extension's manifest stays at 0.0.0; the
+# version is stamped in when it is packaged.
+#
+# One job packages the extension and hands it on as an artifact. Only the publish jobs may
+# request an OIDC token (`id-token: write`), and they run no project code: they download the
+# .vsix and run a pinned publisher CLI.
+#
+# Publishing uses trusted publishing: no stored tokens. Each store trusts this repository's
+# release.yml (so everything that publishes must live in this file). Switch each on with a
+# repository variable once its trusted publisher is registered:
+#   PUBLISH_MARKETPLACE=true   Visual Studio Marketplace (`vsce publish --oidc`)
+#   PUBLISH_OPENVSX=true       Open VSX (`ovsx publish --trusted-publishing`)
+# Open VSX only trusts a publisher for an extension that already exists, so its very first
+# publish uses the OVSX_PAT secret if present; delete the secret after that release.
+#
+# Pre-releases: a feat/fix/perf/revert merged into dev (or a run started by hand on dev) is
+# packaged as <major>.<minor>.<1000 + run number> of the last release (never committed),
+# flagged as a pre-release in the package. It is packaged only once CI's "CI result" check has
+# passed on that commit (`prepare` runs .github/scripts/wait-for-ci.sh): a failure fails the
+# run, a cancelled CI or a newer commit on dev skips it. With PUBLISH_PRERELEASE=true it is
+# also published to VS Code's pre-release channel of every store that is switched on;
+# otherwise the .vsix is only kept as the run's artifact.
+#
+# CI on the release PR: release-please opens and updates its PR with GITHUB_TOKEN, and GitHub
+# holds the pull_request CI run such an update starts until someone with write access clicks
+# "Approve workflows to run" (on the run, or in the PR's Checks tab). main's ruleset requires
+# that run's "CI result" check. A dispatched CI run does not help: its check lands on the same
+# commit but is not counted for the PR. `release-pr-approval` asks for the click in one comment
+# on the PR, linking the held run; it never approves anything itself. Fallback: close and
+# reopen the PR by hand.
+#
+# After every push to main, `sync-dev` brings dev up to date with it.
+
+on:
+  push:
+    branches: [main, dev]
+  workflow_dispatch:
+
+permissions: {}
+
+# One queue per branch: a dev run waiting for CI never holds up a release from main.
+concurrency:
+  group: release-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    name: Release PR and tag
+    if: github.ref_name == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      prs-created: ${{ steps.release.outputs.prs_created }}
+      prs: ${{ steps.release.outputs.prs }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          # The default branch is dev; releases are only ever cut from main.
+          target-branch: main
+
+  # prs_created is true only when release-please opened a release PR or pushed new commits to
+  # one (it leaves an unchanged PR alone). This job says on the PR that its CI run waits for
+  # approval, in one comment it keeps up to date (found again by its hidden marker), with a link
+  # to the held run when one shows up within about a minute, else to the PR's checks.
+  release-pr-approval:
+    name: Ask for approval of the release PR's CI run
+    needs: release-please
+    if: needs.release-please.outputs.prs-created == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    steps:
+      - name: Comment on each release PR
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          PRS: ${{ needs.release-please.outputs.prs }}
+        run: |
+          set -euo pipefail
+          marker='<!-- release-pr-ci-approval -->'
+          for number in $(jq -r '.[].number' <<<"$PRS"); do
+            sha=$(gh pr view "$number" --json headRefOid --jq .headRefOid)
+            link="https://github.com/$GH_REPO/pull/$number/checks"
+            target="this pull request's **Checks** tab"
+
+            # The held run appears a few seconds after release-please's push. Prefer a run that
+            # waits for approval; any pull_request CI run on the head commit will do.
+            run_url=""
+            for _ in $(seq 12); do
+              run_url=$(gh api "repos/$GH_REPO/actions/workflows/ci.yml/runs?head_sha=$sha&event=pull_request&per_page=20" \
+                --jq '[.workflow_runs[] | select(.status == "action_required" or .conclusion == "action_required")] as $held
+                  | (if ($held | length) > 0 then $held else .workflow_runs end) | first | .html_url // empty' || true)
+              [ -n "$run_url" ] && break
+              sleep 5
+            done
+            if [ -n "$run_url" ]; then
+              link="$run_url"
+              target="the held CI run"
+            else
+              echo "::notice::No CI run found yet for PR #$number ($sha); linking its checks."
+            fi
+
+            body=$(cat <<BODY
+          $marker
+          ### CI is waiting for approval
+
+          The release bot opened or updated this pull request with the workflow token, so GitHub holds its CI run until someone with write access approves it.
+
+          1. Open [$target]($link) and click **Approve workflows to run**.
+          2. Wait for the **CI result** check to pass: \`main\` requires it before this pull request can be merged.
+
+          If there is no run to approve, close and reopen this pull request to start CI.
+
+          <sub>Commit \`${sha:0:7}\`. The Release workflow updates this comment whenever it updates the pull request.</sub>
+          BODY
+            )
+
+            ids=$(gh api --paginate "repos/$GH_REPO/issues/$number/comments" \
+              --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"$marker\"))) | .id")
+            id=${ids%%$'\n'*}
+            if [ -n "$id" ]; then
+              echo "Updating comment $id on PR #$number"
+              gh api -X PATCH "repos/$GH_REPO/issues/comments/$id" -f body="$body" --silent
+            else
+              echo "Commenting on PR #$number"
+              gh api -X POST "repos/$GH_REPO/issues/$number/comments" -f body="$body" --silent
+            fi
+          done
+
+  # After every push to main (a dev → main merge, release-please's release commit or a hotfix),
+  # bring dev up to date with it, so GitHub never reports dev as "behind main" and dev's
+  # package.json and changelog carry the released version.
+  #
+  # A fast-forward when dev has nothing new (the usual case right after a dev → main merge).
+  # Otherwise, typically when the release PR is merged after dev moved on, a merge commit
+  # ("chore: merge main into dev", which starts no pre-release). A conflict fails the job and
+  # asks for a main → dev pull request instead. Nothing is ever force-pushed. It runs even when
+  # release-please failed.
+  #
+  # Pushes made with GITHUB_TOKEN start no other workflow, so in a repo with the pages module
+  # this job requests the site rebuild (pages.yml) that brings dev's preview up to date.
+  sync-dev:
+    name: Bring dev up to date with main
+    needs: release-please
+    if: ${{ !cancelled() && github.ref_name == 'main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write # push dev
+      actions: write # request the Pages site build
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: dev
+          fetch-depth: 0
+
+      - name: Bring dev up to date with main
+        id: sync
+        run: |
+          git fetch origin main dev
+          if git merge-base --is-ancestor origin/main origin/dev; then
+            echo "dev already contains main; nothing to do"
+            echo "pushed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git checkout -q -B dev origin/dev
+          if git merge-base --is-ancestor origin/dev origin/main; then
+            git merge --ff-only origin/main
+          else
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            if ! git merge --no-edit -m 'chore: merge main into dev' origin/main; then
+              echo "::error title=main does not merge cleanly into dev::Open a pull request from main into dev and resolve the conflicts there."
+              exit 1
+            fi
+          fi
+          # Not forced: the server rejects it if dev moved in the meantime.
+          git push origin HEAD:refs/heads/dev
+          echo "pushed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Rebuild the previews for the new dev
+        if: steps.sync.outputs.pushed == 'true' && hashFiles('.github/workflows/pages.yml') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml --ref main --repo "$GITHUB_REPOSITORY"
+
+  # What this run packages: a release (release-please tagged one on main), a pre-release (dev,
+  # once CI passed on the commit) or nothing.
+  prepare:
+    name: Decide
+    needs: release-please
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    # Up to 40 minutes of waiting for CI before a pre-release.
+    timeout-minutes: 60
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    outputs:
+      kind: ${{ steps.result.outputs.kind }}
+      tag: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - name: Release, pre-release or nothing
+        id: kind
+        env:
+          EVENT: ${{ github.event_name }}
+          # A squash merge into dev carries the PR title as its first line.
+          MESSAGE: ${{ github.event.head_commit.message }}
+          CREATED: ${{ needs.release-please.outputs.created }}
+        run: |
+          if [ "$GITHUB_REF_NAME" = main ]; then
+            if [ "$CREATED" = true ]; then
+              kind=release
+            else
+              kind=none
+              echo "::notice::No release this time; release-please updated its release PR."
+            fi
+          elif [ "$GITHUB_REF_NAME" != dev ]; then
+            kind=none
+            echo "::notice::Pre-releases are built from dev only."
+          elif [ "$EVENT" = workflow_dispatch ] ||
+            printf '%s\n' "$MESSAGE" | head -n 1 | grep -Eq '^(feat|fix|perf|revert)(\([^)]*\))?!?: '; then
+            kind=prerelease
+          else
+            kind=none
+            echo "::notice::No feat/fix/perf/revert commit; no pre-release built."
+          fi
+          echo "kind=$kind" >> "$GITHUB_OUTPUT"
+
+      - if: steps.kind.outputs.kind == 'prerelease'
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: .github/scripts
+
+      # Never package a commit CI has not passed. Sets publish=true only on a pass; a failure
+      # fails this job (and so the run), a cancelled CI or a newer commit on dev skips.
+      - name: Wait for CI to pass on this commit
+        id: ci
+        if: steps.kind.outputs.kind == 'prerelease'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+          BRANCH: ${{ github.ref_name }}
+        run: bash .github/scripts/wait-for-ci.sh
+
+      - name: Result
+        id: result
+        env:
+          KIND: ${{ steps.kind.outputs.kind }}
+          CI_PASSED: ${{ steps.ci.outputs.publish }}
+        run: |
+          if [ "$KIND" = prerelease ] && [ "$CI_PASSED" != true ]; then
+            KIND=none
+          fi
+          echo "Packaging: $KIND"
+          echo "kind=$KIND" >> "$GITHUB_OUTPUT"
+
+  package:
+    name: Package
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.result == 'success' && needs.prepare.outputs.kind != 'none' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      vsix: ${{ steps.pack.outputs.vsix }}
+      display-name: ${{ steps.pack.outputs.display-name }}
+    env:
+      KIND: ${{ needs.prepare.outputs.kind }}
+      TAG: ${{ needs.prepare.outputs.tag }}
+    steps:
+      # A release builds exactly what was tagged.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ needs.prepare.outputs.tag || github.sha }}
+          fetch-depth: 0
+
+      # Vite+ needs Node >= 22.18.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Reads the Bun version from "packageManager" in package.json.
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # A release: the tag release-please created equals package.json's version and goes up. A
+      # pre-release: the version from the last release tag and the run number. The extension's
+      # identity is checked when packaging (`extensionManifest`).
+      - name: Check the version
+        id: version
+        run: |
+          if [ "$KIND" = release ]; then
+            bun scripts/release.ts check "$TAG"
+            version="${TAG#v}"
+          else
+            version="$(bun scripts/release.ts prerelease "$GITHUB_RUN_NUMBER")"
+            echo "::notice::Pre-release $version"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Format, lint and type-check
+        run: bun run check
+
+      - name: Unit tests
+        run: bunx vp test run
+
+      # A pre-release is flagged in the package itself: the stores read the flag from there,
+      # publish time is too late.
+      - name: Package the extension
+        id: pack
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if [ "$KIND" = release ]; then
+            bun run build:extension --version "$VERSION"
+          else
+            bun run build:extension --version "$VERSION" --pre-release
+          fi
+          echo "vsix=$(bun scripts/release.ts vsix-name "$VERSION")" >> "$GITHUB_OUTPUT"
+          echo "display-name=$(jq -r .displayName extension/package.json)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: vsix
+          path: dist-extension/${{ steps.pack.outputs.vsix }}
+          if-no-files-found: error
+
+  github-release:
+    name: Attach to the GitHub Release
+    needs: [prepare, package]
+    if: ${{ !cancelled() && needs.package.result == 'success' && needs.prepare.outputs.kind == 'release' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      # release-please created the release with the changelog as its notes.
+      - name: Attach the .vsix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VSIX: ${{ needs.package.outputs.vsix }}
+          DISPLAY_NAME: ${{ needs.package.outputs.display-name }}
+        run: |
+          gh release upload "$TAG" "$VSIX" --clobber
+          gh release edit "$TAG" --title "$DISPLAY_NAME $TAG"
+
+  marketplace:
+    name: Publish to the Visual Studio Marketplace
+    # After the GitHub Release for a release; a pre-release has none (skipped). A pre-release
+    # is published only with PUBLISH_PRERELEASE=true.
+    needs: [prepare, package, github-release]
+    if: >-
+      ${{ !cancelled() && needs.package.result == 'success' &&
+      needs.github-release.result != 'failure' && vars.PUBLISH_MARKETPLACE == 'true' &&
+      (needs.prepare.outputs.kind == 'release' || vars.PUBLISH_PRERELEASE == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VSIX: ${{ needs.package.outputs.vsix }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Trusted publishing: the Marketplace accepts this repository's release.yml.
+      - run: npx --yes @vscode/vsce@4.1.1 publish --oidc --packagePath "$VSIX"
+
+  openvsx:
+    name: Publish to Open VSX
+    # After the GitHub Release for a release; a pre-release has none (skipped). A pre-release
+    # is published only with PUBLISH_PRERELEASE=true.
+    needs: [prepare, package, github-release]
+    if: >-
+      ${{ !cancelled() && needs.package.result == 'success' &&
+      needs.github-release.result != 'failure' && vars.PUBLISH_OPENVSX == 'true' &&
+      (needs.prepare.outputs.kind == 'release' || vars.PUBLISH_PRERELEASE == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VSIX: ${{ needs.package.outputs.vsix }}
+      # Only for the extension's first Open VSX publish: trusted publishing needs an existing
+      # extension. Delete the secret afterwards; later releases use trusted publishing.
+      FIRST_PUBLISH_TOKEN: ${{ secrets.OVSX_PAT }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: vsix
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # ovsx reads the token from OVSX_PAT, so it never appears on the command line.
+      - name: Publish
+        run: |
+          if [ -n "$FIRST_PUBLISH_TOKEN" ]; then
+            OVSX_PAT="$FIRST_PUBLISH_TOKEN" npx --yes ovsx@1.4.0 publish "$VSIX"
+          else
+            npx --yes ovsx@1.4.0 publish "$VSIX" --trusted-publishing
+          fi
