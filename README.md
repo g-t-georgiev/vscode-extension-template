@@ -2,7 +2,7 @@
 
 The shared core for VS Code extensions: tooling, build, tests and packaging, around a small working sample extension. A repo made from this template starts with the same setup as its siblings, and later improvements to the core reach it as plain diffs, because core files hold no project names (the identity lives in `template/project.json` and `extension/package.json`).
 
-Status: phase 9 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init`, the webview, web and pages modules, the smoke tests and `template:sync`).
+Status: phase 10 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init`, the webview, web, pages and tauri modules, the smoke tests and `template:sync`).
 
 ## Keeping up with the template
 
@@ -37,6 +37,7 @@ Optional parts are whole files and folders, listed in `template/modules.json` wi
 | `webview` | A custom text editor for `*.sample` files in a webview: a CSP with a nonce, a typed protocol and minimal text edits in `src/shared`, built by `extension/webview.config.ts`.                                                                                                                                                                       |
 | `web`     | A web app (installable PWA) in `src/web/`, using the same `src/shared` code: `bun run dev:web`, `bun run build:web` (to `dist/web`, relative paths, with a generated offline service worker whose caches are named after its scope).                                                                                                               |
 | `pages`   | Needs `web`. Branch previews on GitHub Pages: every active branch's build under `<pages.prefix>/<slug>/` (`pages.prefix` in `template/project.json`, default `branch`), a landing page and `branches.json`. Builds are cached by commit; a running build is never cancelled. `bun run pages:build` with `PAGES_LOCAL=1` previews the site locally. |
+| `tauri`   | Needs `web`. A desktop app (Tauri 2) around the web app in `src-tauri/`: `bun run dev:desktop`, `bun run build:desktop` (needs Rust). `desktop.yml` compiles a debug build on pull requests and builds installers for Windows, macOS and Linux on `dev` and `main`; pull requests only restore the Rust cache.                                     |
 
 ## Commands
 
