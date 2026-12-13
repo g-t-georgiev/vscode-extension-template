@@ -143,6 +143,11 @@ ${displayName}: describe the extension here (what it does, its main parts, and w
 `;
 }
 
+/** release-please-config.json without the extra-files entry that bumps templateVersion. */
+export function removeTemplateVersionBump(config: string): string {
+  return config.replace(/\n\s*"extra-files": \[[^\]]*"template\/project\.json"[^\]]*\],?/, "");
+}
+
 export const CHANGELOG_SEED = `# Changelog
 
 New releases are added here by release-please, from the Conventional Commits merged since the release before.
@@ -351,6 +356,8 @@ function main(): void {
   );
   if (fresh && head)
     release = release.replace(/"bootstrap-sha": "[^"]*"/, `"bootstrap-sha": "${head}"`);
+  // The template records its own release in project.json; a project's releases must not.
+  release = removeTemplateVersionBump(release);
   write("release-please-config.json", release);
   // The lockfile names the root package; the rest of it is unchanged.
   write(

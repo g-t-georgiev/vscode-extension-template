@@ -2,7 +2,18 @@
 
 The shared core for VS Code extensions: tooling, build, tests and packaging, around a small working sample extension. A repo made from this template starts with the same setup as its siblings, and later improvements to the core reach it as plain diffs, because core files hold no project names (the identity lives in `template/project.json` and `extension/package.json`).
 
-Status: phase 8 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init`, the webview, web and pages modules, and the smoke tests).
+Status: phase 9 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init`, the webview, web and pages modules, the smoke tests and `template:sync`).
+
+## Keeping up with the template
+
+`template/project.json` records the template version the project is on (`templateVersion`; the template's release-please bumps it in the template, `init` stops that in a project). Every template release is a `vX.Y.Z` tag.
+
+- `bun run template:sync [--to X.Y.Z]` merges the template's changes since `templateVersion` (default: up to the newest tag) on a new branch `chore/template-sync-vX.Y.Z`, from a clean working tree, and leaves them uncommitted for review. It merges each file the template owns three ways (`git merge-file`): an edit here and a template change to the same lines become a conflict with the usual markers, never a silent overwrite.
+- `bun run template:sync --check` lists the owned files edited here, and exits 1 when there are any or a newer version exists.
+- `bun run template:sync --add <module>` adds a module the project didn't choose at `init`, from the recorded version: its files with the project's names, its lines in shared files, its scripts and manifest keys.
+- `--source <url or path>` syncs from another copy of the template (default: GitHub).
+
+The template owns the core files and the files of the project's modules. The `seeds` in `template/modules.json` (the sample code, the store page, the manifest, README, the changelog…) are the project's from `init` on and are never touched; in `AGENTS.md`, only the block between the `template:core` markers is the template's. Before merging, both template versions are prepared the way `init` prepared the project (unchosen modules' lines removed, the project's names, version and release-please start kept), so only real template changes come in.
 
 ## Smoke tests
 
