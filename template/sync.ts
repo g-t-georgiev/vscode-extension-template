@@ -14,8 +14,8 @@
  * Each owned file is merged three ways (`git merge-file`): the template at templateVersion is the
  * base, the template at the new version is "theirs", the project's file is "ours". Both template
  * versions are first prepared the way `init` prepared the project: the lines of modules this
- * project doesn't have are removed, the sample identity becomes the project's, and the version
- * fields release-please manages are taken from the project. So only real template changes come
+ * project doesn't have are removed, module files get the project's identity, and the fields that
+ * are the project's own (its name, version, release-please starting point) are taken from it. So only real template changes come
  * in, and a line edited here and in the template becomes a conflict with the usual markers,
  * never a silent overwrite.
  *
@@ -134,11 +134,17 @@ export function prepare(
           "",
         );
   }
-  result = replaceAll(result, context.identity);
-  if (path === "package.json" && context.ours !== null)
-    result = withJsonString(result, "version", jsonString(context.ours, "version"));
-  if (path === "release-please-config.json" && context.ours !== null)
-    result = withJsonString(result, "bootstrap-sha", jsonString(context.ours, "bootstrap-sha"));
+  // Core files hold no names (only the template's own repository, which stays), so only a
+  // module's files, which may carry sample code, get the project's identity.
+  if (moduleOf(path, context.manifest.modules) !== null)
+    result = replaceAll(result, context.identity);
+  const own: Record<string, string[]> = {
+    "package.json": ["name", "version"],
+    "release-please-config.json": ["bootstrap-sha", "package-name"],
+  };
+  if (context.ours !== null)
+    for (const key of own[path] ?? [])
+      result = withJsonString(result, key, jsonString(context.ours, key));
   return result;
 }
 

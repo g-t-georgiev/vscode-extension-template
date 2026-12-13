@@ -99,15 +99,16 @@ describe("prepare", () => {
     );
   });
 
-  it("replaces the template's identity with the project's", () => {
-    expect(prepare('"name": "sample-ext"', "x.json", context([]))).toBe('"name": "my-ext"');
+  it("gives module files the project's identity, and leaves core files alone", () => {
+    expect(prepare('id = "sample-ext"', "src/web/x.ts", context(["web"]))).toBe('id = "my-ext"');
+    expect(prepare("repo == 'sample-ext'", "ci.yml", context([]))).toBe("repo == 'sample-ext'");
   });
 
-  it("keeps the project's own version and release-please starting point", () => {
+  it("keeps the project's own name, version and release-please starting point", () => {
     const pkg = `{\n  "name": "sample-ext",\n  "version": "0.9.0"\n}`;
-    expect(prepare(pkg, "package.json", context([], `{\n  "version": "2.3.4"\n}`))).toBe(
-      `{\n  "name": "my-ext",\n  "version": "2.3.4"\n}`,
-    );
+    expect(
+      prepare(pkg, "package.json", context([], `{\n  "name": "my-ext",\n  "version": "2.3.4"\n}`)),
+    ).toBe(`{\n  "name": "my-ext",\n  "version": "2.3.4"\n}`);
     const config = `{ "bootstrap-sha": "aaa" }`;
     expect(
       prepare(config, "release-please-config.json", context([], `{ "bootstrap-sha": "bbb" }`)),
