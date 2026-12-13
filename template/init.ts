@@ -185,7 +185,7 @@ function fail(message: string): never {
 
 /** Text files under the folders that hold the extension's own code and listing. */
 function seedFiles(): string[] {
-  const text = /\.(ts|mts|cts|js|mjs|cjs|json|md|html|css|txt|sample)$/;
+  const text = /\.(ts|mts|cts|js|mjs|cjs|json|md|html|css|txt|sample|webmanifest)$/;
   const walk = (dir: string): string[] =>
     !existsSync(at(dir))
       ? []
@@ -199,6 +199,7 @@ function seedFiles(): string[] {
     ...walk("extension/src"),
     ...walk("extension/test"),
     ...walk("extension/webview"),
+    ...walk("src/web"),
   ].filter((path, i, all) => all.indexOf(path) === i);
 }
 
@@ -250,8 +251,12 @@ function removeModule(name: string, spec: ModuleSpec): boolean {
   writeJson("package.json", pkg);
 
   if (spec.gitignore.length && existsSync(at(".gitignore"))) {
-    const lines = read(".gitignore").split("\n");
-    write(".gitignore", lines.filter((l) => !spec.gitignore.includes(l)).join("\n"));
+    const kept = read(".gitignore")
+      .split("\n")
+      .filter((l) => !spec.gitignore.includes(l))
+      .join("\n");
+    // A removed block leaves its blank lines behind: keep one.
+    write(".gitignore", kept.replace(/\n{3,}/g, "\n\n"));
   }
   return dependencies;
 }

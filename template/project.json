@@ -5,6 +5,6 @@
   "displayName": "Extension Template Sample",
   "openVsxNamespace": "g-t-georgiev",
   "repository": "g-t-georgiev/vscode-extension-template",
-  "modules": ["webview"],
+  "modules": ["webview", "web", "pages"],
   "pages": { "prefix": "branch" }
 }

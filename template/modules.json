@@ -23,6 +23,33 @@
       "dependencies": [],
       "devDependencies": [],
       "gitignore": []
+    },
+    "web": {
+      "description": "A web app (PWA) in src/web: the shared code in a page, built by web.config.ts into dist/web with a generated offline service worker.",
+      "requires": [],
+      "paths": ["src/web", "web.config.ts"],
+      "manifestKeys": [],
+      "markedFiles": ["tsconfig.json"],
+      "scripts": ["dev:web", "build:web", "preview:web"],
+      "dependencies": [],
+      "devDependencies": [],
+      "gitignore": []
+    },
+    "pages": {
+      "description": "Branch previews on GitHub Pages: every active branch's web app build under <pages.prefix>/<slug>/, with a landing page.",
+      "requires": ["web"],
+      "paths": [".github/workflows/pages.yml", "scripts/pages"],
+      "manifestKeys": [],
+      "markedFiles": [],
+      "scripts": ["pages:build"],
+      "dependencies": [],
+      "devDependencies": [],
+      "gitignore": [
+        "# Pages site (scripts/pages/build-site.ts)",
+        "_site/",
+        ".pages-cache/",
+        ".pages-work/"
+      ]
     }
   }
 }

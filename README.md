@@ -2,7 +2,7 @@
 
 The shared core for VS Code extensions: tooling, build, tests and packaging, around a small working sample extension. A repo made from this template starts with the same setup as its siblings, and later improvements to the core reach it as plain diffs, because core files hold no project names (the identity lives in `template/project.json` and `extension/package.json`).
 
-Status: phase 7 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init`, the webview module and the smoke tests).
+Status: phase 8 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init`, the webview, web and pages modules, and the smoke tests).
 
 ## Smoke tests
 
@@ -21,9 +21,11 @@ A scenario is a module whose default export names the settings and workspace fil
 
 Optional parts are whole files and folders, listed in `template/modules.json` with the manifest keys, scripts, dependencies and `.gitignore` lines they own; lines in shared files that belong to a module end in a `module:<name>` comment. Core files never change with the modules: they check whether a module's files exist.
 
-| Module    | What it adds                                                                                                                                                                 |
-| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `webview` | A custom text editor for `*.sample` files in a webview: a CSP with a nonce, a typed protocol and minimal text edits in `src/shared`, built by `extension/webview.config.ts`. |
+| Module    | What it adds                                                                                                                                                                                                                                                                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `webview` | A custom text editor for `*.sample` files in a webview: a CSP with a nonce, a typed protocol and minimal text edits in `src/shared`, built by `extension/webview.config.ts`.                                                                                                                                                                       |
+| `web`     | A web app (installable PWA) in `src/web/`, using the same `src/shared` code: `bun run dev:web`, `bun run build:web` (to `dist/web`, relative paths, with a generated offline service worker whose caches are named after its scope).                                                                                                               |
+| `pages`   | Needs `web`. Branch previews on GitHub Pages: every active branch's build under `<pages.prefix>/<slug>/` (`pages.prefix` in `template/project.json`, default `branch`), a landing page and `branches.json`. Builds are cached by commit; a running build is never cancelled. `bun run pages:build` with `PAGES_LOCAL=1` previews the site locally. |
 
 ## Commands
 
