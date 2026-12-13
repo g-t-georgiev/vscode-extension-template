@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 
 const EXTENSION_ID = "g-t-georgiev.vscode-extension-template-sample";
 const COMMAND = "extensionTemplateSample.sayHello";
+const RESET = "extensionTemplateSample.resetCount";
 
 suite("Sample extension", () => {
   suiteSetup(async () => {
@@ -29,5 +30,11 @@ suite("Sample extension", () => {
     const second = await vscode.commands.executeCommand<string>(COMMAND, "Ada");
     assert.strictEqual(first, "Hello, Ada!");
     assert.strictEqual(second, "Hello again, Ada! (2 times)");
+  });
+
+  test("the reset command starts the count again", async () => {
+    await vscode.commands.executeCommand<string>(COMMAND, "Ada");
+    assert.strictEqual(await vscode.commands.executeCommand<number>(RESET), 0);
+    assert.strictEqual(await vscode.commands.executeCommand<string>(COMMAND, "Ada"), "Hello, Ada!");
   });
 });

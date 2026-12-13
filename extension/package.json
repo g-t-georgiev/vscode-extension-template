@@ -24,6 +24,11 @@
         "title": "Say Hello",
         "category": "Extension Template Sample",
         "icon": "$(smiley)"
+      },
+      {
+        "command": "extensionTemplateSample.resetCount",
+        "title": "Reset Greeting Count",
+        "category": "Extension Template Sample"
       }
     ]
   },
