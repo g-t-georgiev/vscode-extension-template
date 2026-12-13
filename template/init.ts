@@ -158,12 +158,22 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 const at = (path: string) => join(root, path);
 const read = (path: string) => readFileSync(at(path), "utf8");
 const readJson = <T>(path: string) => JSON.parse(read(path)) as T;
+/** The files this run wrote, for `vp fmt` at the end. */
+const written = new Set<string>();
 /** Writes only when the content changes; true if it did. */
 function write(path: string, content: string): boolean {
   if (existsSync(at(path)) && read(path) === content) return false;
   writeFileSync(at(path), content);
+  written.add(path);
   console.log(`  updated ${path}`);
   return true;
+}
+
+/** Formats what this run wrote, so JSON written here matches the formatter's layout. */
+function formatWritten(): void {
+  const files = [...written].filter((path) => existsSync(at(path)) && /\.(json|md|ts)$/.test(path));
+  if (files.length) execFileSync("bunx", ["vp", "fmt", ...files], { cwd: root, stdio: "ignore" });
+  written.clear();
 }
 const writeJson = (path: string, value: unknown) =>
   write(path, `${JSON.stringify(value, null, 2)}\n`);
@@ -210,34 +220,40 @@ function originRepository(): string | undefined {
   return /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/.exec(url)?.[1];
 }
 
+/** Deletes what a module owns; true if its dependencies changed (the lockfile needs updating). */
 function removeModule(name: string, spec: ModuleSpec): boolean {
   console.log(`Removing module ${name}`);
-  let changed = false;
   for (const path of spec.paths)
     if (existsSync(at(path))) {
       rmSync(at(path), { recursive: true, force: true });
       console.log(`  deleted ${path}`);
-      changed = true;
     }
   for (const path of spec.markedFiles)
-    if (existsSync(at(path))) changed = write(path, removeMarkedLines(read(path), name)) || changed;
+    if (existsSync(at(path))) write(path, removeMarkedLines(read(path), name));
 
   const manifest = readJson<Record<string, unknown>>("extension/package.json");
   if (spec.manifestKeys.map((key) => deleteKeyPath(manifest, key)).some(Boolean))
-    changed = writeJson("extension/package.json", manifest) || changed;
+    writeJson("extension/package.json", manifest);
 
-  const pkg = readJson<Record<string, Record<string, string>>>("package.json");
+  const pkg = readJson<Record<string, Record<string, string> | undefined>>("package.json");
+  let dependencies = false;
   for (const script of spec.scripts) delete pkg.scripts?.[script];
-  for (const dep of spec.dependencies) delete pkg.dependencies?.[dep];
-  for (const dep of spec.devDependencies) delete pkg.devDependencies?.[dep];
-  changed = writeJson("package.json", pkg) || changed;
+  for (const [field, names] of [
+    ["dependencies", spec.dependencies],
+    ["devDependencies", spec.devDependencies],
+  ] as const)
+    for (const dep of names)
+      if (pkg[field] && dep in pkg[field]) {
+        delete pkg[field][dep];
+        dependencies = true;
+      }
+  writeJson("package.json", pkg);
 
   if (spec.gitignore.length && existsSync(at(".gitignore"))) {
     const lines = read(".gitignore").split("\n");
-    changed =
-      write(".gitignore", lines.filter((l) => !spec.gitignore.includes(l)).join("\n")) || changed;
+    write(".gitignore", lines.filter((l) => !spec.gitignore.includes(l)).join("\n"));
   }
-  return changed;
+  return dependencies;
 }
 
 function main(): void {
@@ -322,14 +338,20 @@ function main(): void {
     scripts,
   });
 
-  const release = readJson<{
-    "bootstrap-sha"?: string;
-    packages: Record<string, Record<string, unknown>>;
-  }>("release-please-config.json");
-  release.packages["."]["package-name"] = next.name;
+  // Edited as text, so the file keeps its layout.
   const head = gitOutput("rev-parse", "HEAD");
-  if (fresh && head) release["bootstrap-sha"] = head;
-  writeJson("release-please-config.json", release);
+  let release = read("release-please-config.json").replace(
+    /"package-name": "[^"]*"/,
+    `"package-name": "${next.name}"`,
+  );
+  if (fresh && head)
+    release = release.replace(/"bootstrap-sha": "[^"]*"/, `"bootstrap-sha": "${head}"`);
+  write("release-please-config.json", release);
+  // The lockfile names the root package; the rest of it is unchanged.
+  write(
+    "bun.lock",
+    read("bun.lock").replace(`"name": "${project.name}"`, `"name": "${next.name}"`),
+  );
   if (fresh) {
     writeJson(".release-please-manifest.json", { ".": "0.0.0" });
     write("extension/CHANGELOG.md", CHANGELOG_SEED);
@@ -341,7 +363,9 @@ function main(): void {
     console.log("Updating the lockfile");
     execFileSync("bun", ["install"], { cwd: root, stdio: "inherit" });
   }
+  formatWritten();
   writeJson("template/project.json", next);
+  formatWritten();
 
   console.log(`
 Done. Next:
