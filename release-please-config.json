@@ -9,6 +9,9 @@
       "package-name": "vscode-extension-template-sample",
       "initial-version": "0.1.0",
       "changelog-path": "extension/CHANGELOG.md",
+      "extra-files": [
+        { "type": "json", "path": "template/project.json", "jsonpath": "$.templateVersion" }
+      ],
       "changelog-sections": [
         { "type": "feat", "section": "Features" },
         { "type": "fix", "section": "Bug Fixes" },

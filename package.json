@@ -14,6 +14,7 @@
     "build:web": "vp build --config web.config.ts",
     "preview:web": "vp preview --config web.config.ts",
     "pages:build": "bun scripts/pages/build-site.ts",
+    "template:sync": "bun template/sync.ts",
     "test:smoke": "bun extension/test/smoke/run.ts",
     "setup:repo": "bun scripts/setup-repo.ts",
     "skills:sync": "bun scripts/skills.ts",
