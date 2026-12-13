@@ -56,7 +56,7 @@ The rules for coding agents (Claude Code reads them through `CLAUDE.md`). The bl
 
 - `.github/workflows/ci.yml` runs on pull requests and pushes to `dev` and `main`. A docs-only change (Markdown outside `extension/` and `src/`, `docs/`, `LICENSE`, `.claude/`, `.agents/`) runs only the `docs` job (format check and the skill-mirror test); anything else runs `verify` and `extension`. **CI result** is the one required check (ruleset "Require CI" on `main`). Rename it only together with the ruleset and `.github/scripts/wait-for-ci.sh`.
 - `.github/workflows/insiders.yml` runs the host tests against VS Code Insiders (weekly, on pushes to `dev`, by hand). It is advisory and never blocks a merge.
-- Pull request workflows restore caches only; `dev` and `main` save them (the 10 GB cache limit fills fast otherwise).
+- Pull request workflows restore caches only; `dev` and `main` save them (the 10 GB cache limit fills fast otherwise). One exception: `setup-bun` has no restore-only mode, so the pull request that changes the Bun version saves its Bun binary cache once (about 50 MB, removed after 7 days unused).
 - `bun run setup:repo --check` reports drift between the repository's GitHub settings and the template's.
 
 <!-- /template:core -->
