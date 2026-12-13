@@ -198,7 +198,7 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-/** Text files under the folders that hold the extension's own code and listing. */
+/** Text files under the folders that hold the extension's own code and listing, and the module files that name it. */
 function seedFiles(): string[] {
   const text = /\.(ts|mts|cts|js|mjs|cjs|json|md|html|css|txt|sample|webmanifest|toml|lock|rs)$/;
   const walk = (dir: string): string[] =>
@@ -216,6 +216,10 @@ function seedFiles(): string[] {
     ...walk("extension/webview"),
     ...walk("src/web"),
     ...walk("src-tauri"),
+    // The github-updates module's hook and its test name the extension's manifest key.
+    ...["scripts/distribution.ts", "scripts/distribution.test.ts"].filter((path) =>
+      existsSync(at(path)),
+    ),
   ].filter((path, i, all) => all.indexOf(path) === i);
 }
 

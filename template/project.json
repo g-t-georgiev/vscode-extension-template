@@ -9,7 +9,8 @@
     "webview",
     "web",
     "pages",
-    "tauri"
+    "tauri",
+    "github-updates"
   ],
   "pages": {
     "prefix": "branch"

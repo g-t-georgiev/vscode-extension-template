@@ -5,9 +5,12 @@
  *   bun scripts/release.ts check v0.7.0       refuse a tag that does not match package.json or go up
  *   bun scripts/release.ts prerelease 42      print the pre-release version for run 42
  *   bun scripts/release.ts vsix-name 0.7.0    print the .vsix file name build:extension writes
+ *     [--marketplace]                          … for the stores' build (github-updates module)
  */
 import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import {
+  DISTRIBUTION_HOOK,
   latestTag,
   prereleaseVersion,
   readJson,
@@ -36,9 +39,13 @@ if (command === "check" && value) {
   console.log(prereleaseVersion(latestTag(tags()) ?? current, Number(value)));
 } else if (command === "vsix-name" && value) {
   const project = readJson<Project>(new URL("../template/project.json", import.meta.url));
-  console.log(vsixName(project.name, value));
+  // Only the github-updates module packs a separate marketplace build.
+  const marketplace =
+    process.argv.includes("--marketplace") &&
+    existsSync(new URL(`../${DISTRIBUTION_HOOK}`, import.meta.url));
+  console.log(vsixName(project.name, value, marketplace));
 } else {
   fail(
-    "Usage: bun scripts/release.ts check <vX.Y.Z> | prerelease <run number> | vsix-name <version>",
+    "Usage: bun scripts/release.ts check <vX.Y.Z> | prerelease <run number> | vsix-name <version> [--marketplace]",
   );
 }
