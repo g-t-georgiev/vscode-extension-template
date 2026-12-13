@@ -46,3 +46,5 @@ In parentheses after the label, comma-separated:
 
 - Read the diff (`git diff` or `gh pr diff`) before writing feedback.
 - Group findings by file and line; put `blocking` issues before non-blocking suggestions and nitpicks.
+
+Probe line: this edit is not synced to the mirror.
