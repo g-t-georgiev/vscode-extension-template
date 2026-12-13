@@ -144,10 +144,67 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Only in the template's own repository: `bun run init` for each module choice, then the same
+  # checks as above on the result, so every copy a new project can start from is known to work.
+  # Running init a second time must change nothing.
+  init:
+    name: Init (${{ matrix.modules }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.repository == 'g-t-georgiev/vscode-extension-template'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        modules: [none, webview]
+    env:
+      MODULES: ${{ matrix.modules }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Initialise
+        run: bun template/init.ts --name ci-sample --display-name "CI Sample" --repo "$GITHUB_REPOSITORY_OWNER/ci-sample" --modules "$MODULES"
+
+      - name: The lockfile still matches
+        run: bun install --frozen-lockfile
+
+      - name: Format, lint and type-check
+        run: bun run check
+
+      - name: Unit tests
+        run: bunx vp test run
+
+      - name: Package and run the host tests
+        run: xvfb-run -a bun run test:host
+
+      - name: Initialise again (changes nothing)
+        run: |
+          git add -A
+          before=$(git diff --cached | sha256sum)
+          bun template/init.ts --name ci-sample --display-name "CI Sample" --repo "$GITHUB_REPOSITORY_OWNER/ci-sample" --modules "$MODULES"
+          git add -A
+          after=$(git diff --cached | sha256sum)
+          if [ "$before" != "$after" ]; then
+            echo "::error::Running init a second time changed files."
+            git diff --cached --stat
+            exit 1
+          fi
+
   # The one check to require. Skipped jobs (the docs-only or code path) count as passed.
   ci-ok:
     name: CI result
-    needs: [changes, docs, verify, extension]
+    needs: [changes, docs, verify, extension, init]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
