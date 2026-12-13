@@ -12,8 +12,17 @@ export function withCore(project: ViteUserConfig = {}): ViteUserConfig {
   const lint: Lint = project.lint ?? {};
   return defineConfig({
     ...project,
-    // Oxfmt's defaults: nothing to keep in step between repos.
-    fmt: { ...project.fmt },
+    // Oxfmt's defaults: nothing to keep in step between repos. release-please writes the
+    // changelog and its manifest in its own format, which must not fail `vp fmt --check` on
+    // the release PR.
+    fmt: {
+      ...project.fmt,
+      ignorePatterns: [
+        "extension/CHANGELOG.md",
+        ".release-please-manifest.json",
+        ...(project.fmt?.ignorePatterns ?? []),
+      ],
+    },
     lint: {
       ...lint,
       jsPlugins: [
