@@ -143,9 +143,14 @@ ${displayName}: describe the extension here (what it does, its main parts, and w
 `;
 }
 
-/** release-please-config.json without the extra-files entry that bumps templateVersion. */
+/**
+ * release-please-config.json without what only the template's own releases use: the extra-files
+ * entry that bumps templateVersion, and a `release-as` pinning the template's next version.
+ */
 export function removeTemplateVersionBump(config: string): string {
-  return config.replace(/\n\s*"extra-files": \[[^\]]*"template\/project\.json"[^\]]*\],?/, "");
+  return config
+    .replace(/\n\s*"release-as": "[^"]*",?/, "")
+    .replace(/\n\s*"extra-files": \[[^\]]*"template\/project\.json"[^\]]*\],?/, "");
 }
 
 export const CHANGELOG_SEED = `# Changelog
