@@ -23,7 +23,7 @@ The rules for coding agents (Claude Code reads them through `CLAUDE.md`). The bl
 
 - Read `.agents/skills/vscode-extension-architect/SKILL.md` before changing the manifest, activation, a webview, its CSP, or the build.
 - Keep logic in pure modules (`src/shared/`, or host modules that don't import `vscode`) with unit tests; the code that calls the `vscode` API stays thin and is covered by host tests.
-- Document edits from a webview or command are minimal text changes against a known document version, never a replacement of the whole document: undo, dirty state and the user's cursor depend on it.
+- Document edits from a webview or command are minimal text changes against a known document version, never a replacement of the whole document: undo, dirty state and the user's cursor depend on it. Keep the document's line endings (CRLF offsets differ from LF ones).
 - Never put untrusted content (the user's documents, file names) into a webview with `innerHTML`. If something must be rendered live, it goes through an allowlist sanitizer, and every extension of that allowlist comes with a test case.
 - A user-facing change (a command, setting, shortcut or visible UI) updates `extension/package.json` `contributes`, the store page `extension/README.md` and, when it shows, the screenshots in `extension/store/`, in the same pull request. The README links its images as absolute raw URLs on `dev`, so they stay out of the `.vsix`.
 
