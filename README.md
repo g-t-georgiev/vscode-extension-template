@@ -2,7 +2,7 @@
 
 The shared core for VS Code extensions: tooling, build, tests and packaging, around a small working sample extension. A repo made from this template starts with the same setup as its siblings, and later improvements to the core reach it as plain diffs, because core files hold no project names (the identity lives in `template/project.json` and `extension/package.json`).
 
-Status: phase 4 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline and the repo settings script).
+Status: phase 5 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script and the agent rules).
 
 ## Commands
 
@@ -15,6 +15,7 @@ Status: phase 4 of [docs/template-plan.md](docs/template-plan.md) (tooling, the 
 | `bun run build:extension` | Bundle the extension and pack `dist-extension/<name>-<version>.vsix`.                                       |
 | `bun run test:host`       | Host tests (`extension/test/host/*.host.ts`) in a downloaded VS Code (`VSCODE_TEST_VERSION`).               |
 | `bun run setup:repo`      | Compare the repo's GitHub settings with the template's; `--apply` changes them, `--check` exits 1 on drift. |
+| `bun run skills:sync`     | Copy the agent skills from `.agents/skills/` to `.claude/skills/` (a unit test fails when they differ).     |
 
 `build:extension` takes `--version <x.y.z>`, `--pre-release`, `--out <dir>` and `--tests`. The version comes from the root `package.json`; `extension/package.json` stays at `0.0.0` and is stamped when packaged.
 
@@ -25,6 +26,8 @@ Status: phase 4 of [docs/template-plan.md](docs/template-plan.md) (tooling, the 
 - `scripts/`: TypeScript tooling (`build-extension.ts`, `versions.ts`, `release.ts`, `setup-repo.ts` with `repo-settings.ts`).
 - `template/`: template machinery (`project.json` identity, `vite.ts` core Vite+ settings).
 - `.github/`: workflows, the CI-only shell scripts they call, and Dependabot.
+- `AGENTS.md`: the rules for coding agents; its `template:core` block is the template's, the rest the project's. `CLAUDE.md` imports it.
+- `.agents/skills/`: the agent skills (`conventional-branch`, `conventional-commits`, `conventional-comments`, `vscode-extension-architect`), mirrored to `.claude/skills/`.
 
 ## CI
 
