@@ -1,11 +1,12 @@
 import * as vscode from "vscode";
 import { greeting, statusText } from "../../src/shared/greeting.ts";
+import { registerSampleEditor } from "./sampleEditor.ts"; // module:webview
 
 /** The product version, stamped at build time (`1.2.0`, or `1.2.0+abc1234` outside releases). */
 declare const __APP_VERSION__: string;
 
-const COMMAND = "extensionTemplateSample.sayHello";
-const RESET = "extensionTemplateSample.resetCount";
+const COMMAND = "vscodeExtensionTemplateSample.sayHello";
+const RESET = "vscodeExtensionTemplateSample.resetCount";
 
 export function activate(context: vscode.ExtensionContext): void {
   let count = 0;
@@ -18,6 +19,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     status,
+    registerSampleEditor(context), // module:webview
     // Returns the message, so host tests can check what the command did.
     vscode.commands.registerCommand(COMMAND, (name?: string) => {
       count += 1;

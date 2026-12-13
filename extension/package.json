@@ -20,15 +20,27 @@
   "contributes": {
     "commands": [
       {
-        "command": "extensionTemplateSample.sayHello",
+        "command": "vscodeExtensionTemplateSample.sayHello",
         "title": "Say Hello",
         "category": "Extension Template Sample",
         "icon": "$(smiley)"
       },
       {
-        "command": "extensionTemplateSample.resetCount",
+        "command": "vscodeExtensionTemplateSample.resetCount",
         "title": "Reset Greeting Count",
         "category": "Extension Template Sample"
+      }
+    ],
+    "customEditors": [
+      {
+        "viewType": "vscodeExtensionTemplateSample.sampleEditor",
+        "displayName": "Sample Editor",
+        "selector": [
+          {
+            "filenamePattern": "*.sample"
+          }
+        ],
+        "priority": "default"
       }
     ]
   },

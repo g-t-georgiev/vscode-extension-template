@@ -2,18 +2,56 @@
 
 The shared core for VS Code extensions: tooling, build, tests and packaging, around a small working sample extension. A repo made from this template starts with the same setup as its siblings, and later improvements to the core reach it as plain diffs, because core files hold no project names (the identity lives in `template/project.json` and `extension/package.json`).
 
-Status: phase 3 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI and the release pipeline).
+Status: phase 11 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline, the repo settings script, the agent rules, `init`, the webview, web, pages and tauri modules, the smoke tests and `template:sync`).
+
+## Keeping up with the template
+
+`template/project.json` records the template version the project is on (`templateVersion`; the template's release-please bumps it in the template, `init` stops that in a project). Every template release is a `vX.Y.Z` tag.
+
+- `bun run template:sync [--to X.Y.Z]` merges the template's changes since `templateVersion` (default: up to the newest tag) on a new branch `chore/template-sync-vX.Y.Z`, from a clean working tree, and leaves them uncommitted for review. It merges each file the template owns three ways (`git merge-file`): an edit here and a template change to the same lines become a conflict with the usual markers, never a silent overwrite.
+- `bun run template:sync --check` lists the owned files edited here, and exits 1 when there are any or a newer version exists.
+- `bun run template:sync --add <module>` adds a module the project didn't choose at `init`, from the recorded version: its files with the project's names, its lines in shared files, its scripts and manifest keys.
+- `--source <url or path>` syncs from another copy of the template (default: GitHub).
+
+The template owns the core files and the files of the project's modules. The `seeds` in `template/modules.json` (the sample code, the store page, the manifest, README, the changelog…) are the project's from `init` on and are never touched; in `AGENTS.md`, only the block between the `template:core` markers is the template's. Before merging, both template versions are prepared the way `init` prepared the project (unchosen modules' lines removed, the project's names, version and release-please start kept), so only real template changes come in.
+
+## Smoke tests
+
+`bun run test:smoke` builds the extension into a temporary folder and opens a real VS Code window for each theme (dark, light, high contrast dark and light), with a fresh profile and workspace. It runs every `extension/test/smoke/*.smoke.ts` scenario in it with real mouse and keyboard input over the DevTools protocol, which also reaches into webviews. Every webview must load without a CSP violation or console error. Each run picks its own DevTools port and writes screenshots to its own `test-results/smoke/<time>-<pid>/`, so several runs (checkouts, agents) can go at once. It needs a desktop session, so CI doesn't run it.
+
+A scenario is a module whose default export names the settings and workspace files it needs and a `run` that drives the window (`harness.ts`: `vs.command`, `vs.quickOpen`, `vs.webview(predicate)`, `webview.click`, `check`, `screenshot`). `SMOKE_THEMES=dark,light` limits the themes.
+
+## Starting a new extension
+
+1. Create a repository from this template (**Use this template**), clone it, and run `bun install` and `bun run hooks:install`.
+2. `bun run init --name my-extension --display-name "My Extension" [--publisher <id>] [--repo owner/name] [--modules webview|none]`. It writes the identity into `template/project.json` and the seed files, deletes the modules you didn't choose, and starts the version history at 0.0.0. Running it again with the same options does nothing; other options need `--force`.
+3. `bun run check && bunx vp test run`, commit, and open the first pull request.
+4. `bun run setup:repo --apply` for the GitHub settings; it lists the steps that stay manual (stores, trusted publishing).
+
+### Modules
+
+Optional parts are whole files and folders, listed in `template/modules.json` with the manifest keys, scripts, dependencies and `.gitignore` lines they own; lines in shared files that belong to a module end in a `module:<name>` comment. Core files never change with the modules: they check whether a module's files exist.
+
+| Module    | What it adds                                                                                                                                                                                                                                                                                                                                       |
+| --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `webview` | A custom text editor for `*.sample` files in a webview: a CSP with a nonce, a typed protocol and minimal text edits in `src/shared`, built by `extension/webview.config.ts`.                                                                                                                                                                       |
+| `web`     | A web app (installable PWA) in `src/web/`, using the same `src/shared` code: `bun run dev:web`, `bun run build:web` (to `dist/web`, relative paths, with a generated offline service worker whose caches are named after its scope).                                                                                                               |
+| `pages`   | Needs `web`. Branch previews on GitHub Pages: every active branch's build under `<pages.prefix>/<slug>/` (`pages.prefix` in `template/project.json`, default `branch`), a landing page and `branches.json`. Builds are cached by commit; a running build is never cancelled. `bun run pages:build` with `PAGES_LOCAL=1` previews the site locally. |
+| `tauri`   | Needs `web`. A desktop app (Tauri 2) around the web app in `src-tauri/`: `bun run dev:desktop`, `bun run build:desktop` (needs Rust). `desktop.yml` compiles a debug build on pull requests and builds installers for Windows, macOS and Linux on `dev` and `main`; pull requests only restore the Rust cache.                                     |
 
 ## Commands
 
-| Command                   | What it does                                                                                    |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `bun install`             | Install the tools (Bun version pinned in `packageManager`).                                     |
-| `bun run hooks:install`   | Enable the Git hooks in `.vite-hooks/` (pre-commit: `vp staged`; pre-push: check + unit tests). |
-| `bun run check`           | Format, lint and type-aware checks (`vp check`), then every tsconfig (`tsc -b`).                |
-| `bunx vp test run`        | Unit tests (colocated `*.test.ts`).                                                             |
-| `bun run build:extension` | Bundle the extension and pack `dist-extension/<name>-<version>.vsix`.                           |
-| `bun run test:host`       | Host tests (`extension/test/host/*.host.ts`) in a downloaded VS Code (`VSCODE_TEST_VERSION`).   |
+| Command                   | What it does                                                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `bun install`             | Install the tools (Bun version pinned in `packageManager`).                                                 |
+| `bun run hooks:install`   | Enable the Git hooks in `.vite-hooks/` (pre-commit: `vp staged`; pre-push: check + unit tests).             |
+| `bun run check`           | Format, lint and type-aware checks (`vp check`), then every tsconfig (`tsc -b`).                            |
+| `bunx vp test run`        | Unit tests (colocated `*.test.ts`).                                                                         |
+| `bun run build:extension` | Bundle the extension and pack `dist-extension/<name>-<version>.vsix`.                                       |
+| `bun run test:host`       | Host tests (`extension/test/host/*.host.ts`) in a downloaded VS Code (`VSCODE_TEST_VERSION`).               |
+| `bun run test:smoke`      | Smoke tests (`extension/test/smoke/*.smoke.ts`): a real window, real input, four themes. Local only.        |
+| `bun run setup:repo`      | Compare the repo's GitHub settings with the template's; `--apply` changes them, `--check` exits 1 on drift. |
+| `bun run skills:sync`     | Copy the agent skills from `.agents/skills/` to `.claude/skills/` (a unit test fails when they differ).     |
 
 `build:extension` takes `--version <x.y.z>`, `--pre-release`, `--out <dir>` and `--tests`. The version comes from the root `package.json`; `extension/package.json` stays at `0.0.0` and is stamped when packaged.
 
@@ -21,9 +59,11 @@ Status: phase 3 of [docs/template-plan.md](docs/template-plan.md) (tooling, the 
 
 - `extension/`: the VS Code package (manifest, README, `src/` host code, `store/icon.png`, `test/host/`).
 - `src/shared/`: pure code shared by every part of the product, with colocated unit tests.
-- `scripts/`: TypeScript tooling (`build-extension.ts`, `versions.ts`, `release.ts`).
+- `scripts/`: TypeScript tooling (`build-extension.ts`, `versions.ts`, `release.ts`, `setup-repo.ts` with `repo-settings.ts`).
 - `template/`: template machinery (`project.json` identity, `vite.ts` core Vite+ settings).
 - `.github/`: workflows, the CI-only shell scripts they call, and Dependabot.
+- `AGENTS.md`: the rules for coding agents; its `template:core` block is the template's, the rest the project's. `CLAUDE.md` imports it.
+- `.agents/skills/`: the agent skills (`conventional-branch`, `conventional-commits`, `conventional-comments`, `vscode-extension-architect`), mirrored to `.claude/skills/`.
 
 ## CI
 
@@ -40,3 +80,16 @@ Status: phase 3 of [docs/template-plan.md](docs/template-plan.md) (tooling, the 
 - A `feat`/`fix`/`perf`/`revert` merged into `dev` is packaged as a pre-release `<major>.<minor>.<1000 + run>` once CI has passed on it; it is published only with `PUBLISH_PRERELEASE=true`.
 - After every push to `main`, the `sync-dev` job brings `dev` up to date (fast-forward, or a merge commit; never forced).
 - The changelog seed has a `## 0.0.0` entry on purpose: release-please inserts each release above the first version heading it finds, and without one it would push the intro below the first release. The changelog and the manifest are excluded from `vp fmt`, since release-please writes them in its own format.
+
+## Repo settings
+
+`bun run setup:repo [--repo owner/name] [--check | --apply]` sets a repo's GitHub settings with `gh api` (it needs `gh` signed in with admin rights). Without a flag it only shows what would change. Each step reads first and changes only what differs, so `--apply` twice changes nothing the second time.
+
+1. Branches: `dev` exists (created from `main` if missing) and is the default branch.
+2. Merges: squash and merge commits on, both titled from the PR title with a blank body; rebase off; head branches not deleted on merge; `is_template` for the template's own repo only.
+3. Workflow permissions: read-only token; workflows may create and approve PRs (release-please needs this).
+4. Rulesets, active with no bypass: "Protected branches" (`dev` and `main`: no deletion or force push) and "Require CI" (`main`: `CI result` from GitHub Actions).
+5. `PUBLISH_MARKETPLACE`, `PUBLISH_OPENVSX`, `PUBLISH_PRERELEASE`: created as `false` when missing, never overwritten.
+6. Only with `.github/workflows/pages.yml`: Pages built by a workflow, and a `github-pages` environment that deploys from `main` only.
+
+It then lists what stays manual: the store publishers and trusted publishing, the `PUBLISH_*` switches, `bun run hooks:install` in each clone, and checking the merge button the first time.

@@ -2,7 +2,7 @@
 # Decides whether a CI run touches anything besides documentation, for ci.yml's `changes` job.
 # Writes code=true or code=false to $GITHUB_OUTPUT.
 #
-# Docs-only: Markdown files, docs/, LICENSE, .claude/ and .agents/. Everything under extension/
+# Docs-only (ci.yml then runs only the format check and the skill-mirror test): Markdown files, docs/, LICENSE, .claude/ and .agents/. Everything under extension/
 # (its README.md and CHANGELOG.md ship in the .vsix) and src/ is code, and so is anything else,
 # workflow edits included. A dispatched run (no diff range), a push without a usable `before`
 # commit (a new branch, or a force push that dropped it) and an empty diff count as code too.

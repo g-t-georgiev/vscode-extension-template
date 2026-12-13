@@ -49,10 +49,11 @@ jobs:
           PUSH_BEFORE: ${{ github.event.before }}
         run: bash .github/scripts/detect-changes.sh
 
-  # Docs-only changes still get the formatter, which covers Markdown and JSON. Code changes run
-  # it in `verify` (`bun run check`).
+  # Docs-only changes still get the checks that read documentation: the formatter (Markdown and
+  # JSON) and the test that keeps the .claude/skills mirror equal to .agents/skills (skills are
+  # docs-only changes that can drift). Code changes run both in `verify`.
   docs:
-    name: Docs format
+    name: Docs format and skill mirror
     needs: changes
     if: needs.changes.outputs.code == 'false'
     runs-on: ubuntu-latest
@@ -75,6 +76,9 @@ jobs:
 
       - name: Format
         run: bunx vp fmt --check
+
+      - name: Skill mirror
+        run: bunx vp test run scripts/skills.test.ts
 
   verify:
     name: Check, test and build
@@ -140,10 +144,80 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+  # Only in the template's own repository: `bun run init` for each module choice, then the same
+  # checks as above on the result, so every copy a new project can start from is known to work.
+  # Running init a second time must change nothing.
+  init:
+    name: Init (${{ matrix.modules }})
+    needs: changes
+    if: needs.changes.outputs.code == 'true' && github.repository == 'g-t-georgiev/vscode-extension-template'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        modules: [none, webview, web, "webview,web,pages,tauri"]
+    env:
+      MODULES: ${{ matrix.modules }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Initialise
+        run: bun template/init.ts --name ci-sample --display-name "CI Sample" --repo "$GITHUB_REPOSITORY_OWNER/ci-sample" --modules "$MODULES"
+
+      - name: The lockfile still matches
+        run: bun install --frozen-lockfile
+
+      - name: Format, lint and type-check
+        run: bun run check
+
+      - name: Unit tests
+        run: bunx vp test run
+
+      - name: Package and run the host tests
+        run: xvfb-run -a bun run test:host
+
+      - name: Build the web app
+        run: bun run --if-present build:web
+
+      # The Pages site from the working tree: on a new local branch (the checkout is detached),
+      # which is the only local branch, so the landing page lists just its build.
+      - name: Build the Pages site
+        if: contains(matrix.modules, 'pages')
+        run: |
+          git switch -c ci-site
+          PAGES_LOCAL=1 PAGES_CACHE=0 bun run pages:build
+          test -f _site/index.html
+          test -f _site/branch/ci-site/sw.js
+
+      - name: Initialise again (changes nothing)
+        run: |
+          git add -A
+          before=$(git diff --cached | sha256sum)
+          bun template/init.ts --name ci-sample --display-name "CI Sample" --repo "$GITHUB_REPOSITORY_OWNER/ci-sample" --modules "$MODULES"
+          git add -A
+          after=$(git diff --cached | sha256sum)
+          if [ "$before" != "$after" ]; then
+            echo "::error::Running init a second time changed files."
+            git diff --cached --stat
+            exit 1
+          fi
+
   # The one check to require. Skipped jobs (the docs-only or code path) count as passed.
   ci-ok:
     name: CI result
-    needs: [changes, docs, verify, extension]
+    needs: [changes, docs, verify, extension, init]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
