@@ -1,10 +1,17 @@
 {
-  "templateVersion": "0.1.0",
+  "templateVersion": "1.0.0",
   "publisher": "g-t-georgiev",
   "name": "vscode-extension-template-sample",
   "displayName": "Extension Template Sample",
   "openVsxNamespace": "g-t-georgiev",
   "repository": "g-t-georgiev/vscode-extension-template",
-  "modules": ["webview", "web", "pages", "tauri"],
-  "pages": { "prefix": "branch" }
+  "modules": [
+    "webview",
+    "web",
+    "pages",
+    "tauri"
+  ],
+  "pages": {
+    "prefix": "branch"
+  }
 }
