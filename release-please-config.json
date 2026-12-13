@@ -7,6 +7,7 @@
   "packages": {
     ".": {
       "package-name": "vscode-extension-template-sample",
+      "initial-version": "0.1.0",
       "changelog-path": "extension/CHANGELOG.md",
       "changelog-sections": [
         { "type": "feat", "section": "Features" },
