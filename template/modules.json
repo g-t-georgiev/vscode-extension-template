@@ -92,7 +92,7 @@
     "tauri": {
       "description": "A desktop app (Tauri 2) around the web app: src-tauri/, built in CI by desktop.yml (a debug compile on pull requests, installers on dev and main).",
       "requires": ["web"],
-      "paths": ["src-tauri", ".github/workflows/desktop.yml"],
+      "paths": ["src-tauri", ".github/workflows/desktop.yml", "scripts/tauri.test.ts"],
       "manifestKeys": [],
       "markedFiles": [],
       "scripts": ["tauri", "dev:desktop", "build:desktop"],
