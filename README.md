@@ -34,7 +34,7 @@ Status: phase 3 of [docs/template-plan.md](docs/template-plan.md) (tooling, the 
 
 ## Releases
 
-- release-please (`release-please-config.json`, `.release-please-manifest.json`) keeps one `chore(release): vX.Y.Z` PR open against `main`, from the Conventional Commits that reached `main`. The version lives only in the root `package.json`; `extension/package.json` stays at `0.0.0` and is stamped when packaged. The changelog is `extension/CHANGELOG.md` (the store's Changelog tab).
+- release-please (`release-please-config.json`, `.release-please-manifest.json`) keeps one `chore(release): vX.Y.Z` PR open against `main`, from the Conventional Commits that reached `main`. The version lives only in the root `package.json`; `extension/package.json` stays at `0.0.0` and is stamped when packaged. The changelog is `extension/CHANGELOG.md` (the store's Changelog tab). The first release is `v0.1.0` (`initial-version`; release-please's own default for a first release is 1.0.0).
 - release-please's PR updates run CI only after someone clicks **Approve workflows to run**; the Release workflow says so in a comment on the PR, with a link to the held run.
 - Merging the release PR tags `vX.Y.Z`; `release.yml` checks the tag, packages the .vsix once and attaches it to the GitHub Release. Publishing to the Visual Studio Marketplace and Open VSX uses trusted publishing (no stored tokens) and is switched on per store with the repository variables `PUBLISH_MARKETPLACE` and `PUBLISH_OPENVSX`.
 - A `feat`/`fix`/`perf`/`revert` merged into `dev` is packaged as a pre-release `<major>.<minor>.<1000 + run>` once CI has passed on it; it is published only with `PUBLISH_PRERELEASE=true`.
