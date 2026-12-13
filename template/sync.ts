@@ -355,11 +355,13 @@ function sync(source: string, to: string | undefined, check: boolean): void {
   const fromRef = fetchVersion(source, from);
 
   if (check) {
-    // Drift: owned files that differ from the recorded template version.
+    // Drift: owned files that differ from the recorded template version. Which files are owned
+    // comes from this copy's manifest: the recorded version may predate the manifest.
+    const local = JSON.parse(readFileSync(at("template/modules.json"), "utf8")) as Manifest;
     const c: Context = {
       project,
-      manifestFrom: readManifest(fromRef),
-      manifestTo: readManifest(fromRef),
+      manifestFrom: local,
+      manifestTo: local,
       fromRef,
       toRef: fromRef,
       from,
