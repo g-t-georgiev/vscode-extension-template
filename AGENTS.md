@@ -17,6 +17,7 @@ The rules for coding agents (Claude Code reads them through `CLAUDE.md`). The bl
 
 - `extension/`: the VS Code package. `package.json` is the manifest at version `0.0.0` (the version is stamped when packaging); `README.md` is the store page; `CHANGELOG.md` is written by release-please; `store/` holds the icon and screenshots; `src/` the extension host code; `test/host/*.host.ts` the host tests (Mocha, `suite`/`test`).
 - `src/shared/`: pure code (no DOM, no Node, no `vscode`) with colocated `*.test.ts` unit tests.
+- Modules (see `template/modules.json`): `webview` (`extension/webview/`), `web` (the web app in `src/web/`, built by `web.config.ts`: `bun run dev:web`, `bun run build:web`), `pages` (branch previews: `.github/workflows/pages.yml`, `scripts/pages/`). A copy has only the modules it was initialised with.
 - `scripts/`: TypeScript tooling. `.github/scripts/`: shell scripts only CI runs. `template/`: template machinery (`project.json` holds the project's identity).
 - The extension's identity (`publisher` and `name`) lives in `template/project.json` and `extension/package.json`, and must never change: a new identity installs as a separate extension instead of updating the old one. `scripts/versions.ts` refuses to package a mismatch.
 

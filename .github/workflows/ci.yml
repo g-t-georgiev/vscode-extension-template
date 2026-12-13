@@ -156,7 +156,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        modules: [none, webview]
+        modules: [none, webview, web, "webview,web,pages"]
     env:
       MODULES: ${{ matrix.modules }}
     steps:
@@ -187,6 +187,19 @@ jobs:
 
       - name: Package and run the host tests
         run: xvfb-run -a bun run test:host
+
+      - name: Build the web app
+        run: bun run --if-present build:web
+
+      # The Pages site from the working tree: on a new local branch (the checkout is detached),
+      # which is the only local branch, so the landing page lists just its build.
+      - name: Build the Pages site
+        if: contains(matrix.modules, 'pages')
+        run: |
+          git switch -c ci-site
+          PAGES_LOCAL=1 PAGES_CACHE=0 bun run pages:build
+          test -f _site/index.html
+          test -f _site/branch/ci-site/sw.js
 
       - name: Initialise again (changes nothing)
         run: |

@@ -1,0 +1,12 @@
+{
+  "name": "Extension Template Sample",
+  "short_name": "Extension Template Sample",
+  "description": "The web app of the template's sample extension.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#2563eb",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}
