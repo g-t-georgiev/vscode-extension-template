@@ -5,6 +5,7 @@ import { greeting, statusText } from "../../src/shared/greeting.ts";
 declare const __APP_VERSION__: string;
 
 const COMMAND = "extensionTemplateSample.sayHello";
+const RESET = "extensionTemplateSample.resetCount";
 
 export function activate(context: vscode.ExtensionContext): void {
   let count = 0;
@@ -24,6 +25,12 @@ export function activate(context: vscode.ExtensionContext): void {
       const message = greeting(name ?? "VS Code", count);
       void vscode.window.showInformationMessage(message);
       return message;
+    }),
+    // Starts the count again; returns the new count for the host tests.
+    vscode.commands.registerCommand(RESET, () => {
+      count = 0;
+      status.text = statusText(count);
+      return count;
     }),
   );
 }
