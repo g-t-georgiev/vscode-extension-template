@@ -120,7 +120,8 @@ export function prepare(
   );
   let result = text;
   for (const [name, spec] of absent) {
-    result = removeMarkedLines(result, name);
+    // Only in the files the module lists, as init does: elsewhere a marker may be just text.
+    if (spec.markedFiles.includes(path)) result = removeMarkedLines(result, name);
     if (path === ".gitignore")
       result = result
         .split("\n")

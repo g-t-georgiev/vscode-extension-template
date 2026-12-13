@@ -26,7 +26,11 @@ const spec = (over: Partial<ModuleSpec>): ModuleSpec => ({
 const manifest: Manifest = {
   seeds: ["README.md", "extension/store/", "extension/test/smoke/*.smoke.ts", "src/web/main.ts"],
   modules: {
-    web: spec({ paths: ["src/web", "web.config.ts"], scripts: ["build:web"] }),
+    web: spec({
+      paths: ["src/web", "web.config.ts"],
+      scripts: ["build:web"],
+      markedFiles: ["tsconfig.json"],
+    }),
     pages: spec({
       requires: ["web"],
       paths: [".github/workflows/pages.yml", "scripts/pages"],
@@ -83,6 +87,8 @@ describe("prepare", () => {
       `[\n  { "path": "src/shared" },\n]`,
     );
     expect(prepare(tsconfig, "tsconfig.json", context(["web"]))).toBe(tsconfig);
+    // Elsewhere a marker is just text (a test's fixture, say).
+    expect(prepare(tsconfig, "template/x.test.ts", context([]))).toBe(tsconfig);
   });
 
   it("removes their .gitignore lines and the blank lines they leave", () => {
