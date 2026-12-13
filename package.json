@@ -15,6 +15,9 @@
     "preview:web": "vp preview --config web.config.ts",
     "pages:build": "bun scripts/pages/build-site.ts",
     "template:sync": "bun template/sync.ts",
+    "tauri": "tauri",
+    "dev:desktop": "tauri dev",
+    "build:desktop": "tauri build",
     "test:smoke": "bun extension/test/smoke/run.ts",
     "setup:repo": "bun scripts/setup-repo.ts",
     "skills:sync": "bun scripts/skills.ts",
@@ -22,6 +25,7 @@
     "hooks:status": "vp hooks status"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0",
     "@types/mocha": "^10.0.10",
     "@types/node": "^22.19.0",
     "@types/vscode": "1.90.0",

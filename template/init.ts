@@ -190,7 +190,7 @@ function fail(message: string): never {
 
 /** Text files under the folders that hold the extension's own code and listing. */
 function seedFiles(): string[] {
-  const text = /\.(ts|mts|cts|js|mjs|cjs|json|md|html|css|txt|sample|webmanifest)$/;
+  const text = /\.(ts|mts|cts|js|mjs|cjs|json|md|html|css|txt|sample|webmanifest|toml|lock|rs)$/;
   const walk = (dir: string): string[] =>
     !existsSync(at(dir))
       ? []
@@ -205,6 +205,7 @@ function seedFiles(): string[] {
     ...walk("extension/test"),
     ...walk("extension/webview"),
     ...walk("src/web"),
+    ...walk("src-tauri"),
   ].filter((path, i, all) => all.indexOf(path) === i);
 }
 
