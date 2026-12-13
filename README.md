@@ -2,18 +2,19 @@
 
 The shared core for VS Code extensions: tooling, build, tests and packaging, around a small working sample extension. A repo made from this template starts with the same setup as its siblings, and later improvements to the core reach it as plain diffs, because core files hold no project names (the identity lives in `template/project.json` and `extension/package.json`).
 
-Status: phase 3 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI and the release pipeline).
+Status: phase 4 of [docs/template-plan.md](docs/template-plan.md) (tooling, the sample extension, CI, the release pipeline and the repo settings script).
 
 ## Commands
 
-| Command                   | What it does                                                                                    |
-| ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `bun install`             | Install the tools (Bun version pinned in `packageManager`).                                     |
-| `bun run hooks:install`   | Enable the Git hooks in `.vite-hooks/` (pre-commit: `vp staged`; pre-push: check + unit tests). |
-| `bun run check`           | Format, lint and type-aware checks (`vp check`), then every tsconfig (`tsc -b`).                |
-| `bunx vp test run`        | Unit tests (colocated `*.test.ts`).                                                             |
-| `bun run build:extension` | Bundle the extension and pack `dist-extension/<name>-<version>.vsix`.                           |
-| `bun run test:host`       | Host tests (`extension/test/host/*.host.ts`) in a downloaded VS Code (`VSCODE_TEST_VERSION`).   |
+| Command                   | What it does                                                                                                |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `bun install`             | Install the tools (Bun version pinned in `packageManager`).                                                 |
+| `bun run hooks:install`   | Enable the Git hooks in `.vite-hooks/` (pre-commit: `vp staged`; pre-push: check + unit tests).             |
+| `bun run check`           | Format, lint and type-aware checks (`vp check`), then every tsconfig (`tsc -b`).                            |
+| `bunx vp test run`        | Unit tests (colocated `*.test.ts`).                                                                         |
+| `bun run build:extension` | Bundle the extension and pack `dist-extension/<name>-<version>.vsix`.                                       |
+| `bun run test:host`       | Host tests (`extension/test/host/*.host.ts`) in a downloaded VS Code (`VSCODE_TEST_VERSION`).               |
+| `bun run setup:repo`      | Compare the repo's GitHub settings with the template's; `--apply` changes them, `--check` exits 1 on drift. |
 
 `build:extension` takes `--version <x.y.z>`, `--pre-release`, `--out <dir>` and `--tests`. The version comes from the root `package.json`; `extension/package.json` stays at `0.0.0` and is stamped when packaged.
 
@@ -21,7 +22,7 @@ Status: phase 3 of [docs/template-plan.md](docs/template-plan.md) (tooling, the 
 
 - `extension/`: the VS Code package (manifest, README, `src/` host code, `store/icon.png`, `test/host/`).
 - `src/shared/`: pure code shared by every part of the product, with colocated unit tests.
-- `scripts/`: TypeScript tooling (`build-extension.ts`, `versions.ts`, `release.ts`).
+- `scripts/`: TypeScript tooling (`build-extension.ts`, `versions.ts`, `release.ts`, `setup-repo.ts` with `repo-settings.ts`).
 - `template/`: template machinery (`project.json` identity, `vite.ts` core Vite+ settings).
 - `.github/`: workflows, the CI-only shell scripts they call, and Dependabot.
 
@@ -40,3 +41,16 @@ Status: phase 3 of [docs/template-plan.md](docs/template-plan.md) (tooling, the 
 - A `feat`/`fix`/`perf`/`revert` merged into `dev` is packaged as a pre-release `<major>.<minor>.<1000 + run>` once CI has passed on it; it is published only with `PUBLISH_PRERELEASE=true`.
 - After every push to `main`, the `sync-dev` job brings `dev` up to date (fast-forward, or a merge commit; never forced).
 - The changelog seed has a `## 0.0.0` entry on purpose: release-please inserts each release above the first version heading it finds, and without one it would push the intro below the first release. The changelog and the manifest are excluded from `vp fmt`, since release-please writes them in its own format.
+
+## Repo settings
+
+`bun run setup:repo [--repo owner/name] [--check | --apply]` sets a repo's GitHub settings with `gh api` (it needs `gh` signed in with admin rights). Without a flag it only shows what would change. Each step reads first and changes only what differs, so `--apply` twice changes nothing the second time.
+
+1. Branches: `dev` exists (created from `main` if missing) and is the default branch.
+2. Merges: squash and merge commits on, both titled from the PR title with a blank body; rebase off; head branches not deleted on merge; `is_template` for the template's own repo only.
+3. Workflow permissions: read-only token; workflows may create and approve PRs (release-please needs this).
+4. Rulesets, active with no bypass: "Protected branches" (`dev` and `main`: no deletion or force push) and "Require CI" (`main`: `CI result` from GitHub Actions).
+5. `PUBLISH_MARKETPLACE`, `PUBLISH_OPENVSX`, `PUBLISH_PRERELEASE`: created as `false` when missing, never overwritten.
+6. Only with `.github/workflows/pages.yml`: Pages built by a workflow, and a `github-pages` environment that deploys from `main` only.
+
+It then lists what stays manual: the store publishers and trusted publishing, the `PUBLISH_*` switches, `bun run hooks:install` in each clone, and checking the merge button the first time.
