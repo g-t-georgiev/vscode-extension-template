@@ -181,7 +181,12 @@ function write(path: string, content: string): boolean {
 
 /** Formats what this run wrote, so JSON written here matches the formatter's layout. */
 function formatWritten(): void {
-  const files = [...written].filter((path) => existsSync(at(path)) && /\.(json|md|ts)$/.test(path));
+  // template/project.json is out of the format check (release-please rewrites it), and vp fmt
+  // fails when every file it is given is ignored.
+  const files = [...written].filter(
+    (path) =>
+      existsSync(at(path)) && /\.(json|md|ts)$/.test(path) && path !== "template/project.json",
+  );
   if (files.length) execFileSync("bunx", ["vp", "fmt", ...files], { cwd: root, stdio: "ignore" });
   written.clear();
 }
