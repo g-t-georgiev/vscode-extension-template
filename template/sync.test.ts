@@ -149,4 +149,12 @@ describe("removeTemplateVersionBump", () => {
       `{\n  "packages": {\n    ".": {\n      "changelog-path": "x",\n      "changelog-sections": []\n    }\n  }\n}`,
     );
   });
+
+  it("drops a release-as that pins the template's next version", () => {
+    expect(
+      removeTemplateVersionBump(
+        `{\n  "initial-version": "0.1.0",\n  "release-as": "1.0.0",\n  "x": 1\n}`,
+      ),
+    ).toBe(`{\n  "initial-version": "0.1.0",\n  "x": 1\n}`);
+  });
 });
