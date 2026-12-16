@@ -111,10 +111,31 @@ export function extensionManifest(
   return manifest;
 }
 
-/** The packed file's name. */
-export function vsixName(name: string, version: string): string {
-  return `${name}-${version}.vsix`;
+/**
+ * The packed file's name. With the github-updates module the marketplace build is told apart,
+ * so a GitHub Release (and an extension updating itself from there) never offers it.
+ */
+export function vsixName(name: string, version: string, marketplace = false): string {
+  return `${name}-${version}${marketplace ? "-marketplace" : ""}.vsix`;
 }
+
+/**
+ * The github-updates module packages the extension twice: the GitHub build, attached to GitHub
+ * Releases, and the marketplace build, for the stores. Where it is on, scripts/distribution.ts
+ * (the project's own file) says how the two manifests differ.
+ */
+export type Distribution = "github" | "marketplace";
+
+/** What scripts/distribution.ts exports. */
+export interface DistributionHook {
+  distributionManifest(
+    manifest: Record<string, unknown>,
+    distribution: Distribution,
+  ): Record<string, unknown>;
+}
+
+/** Where the github-updates module's hook lives, from the repository root. */
+export const DISTRIBUTION_HOOK = "scripts/distribution.ts";
 
 export interface GitInfo {
   /** The short commit id. */

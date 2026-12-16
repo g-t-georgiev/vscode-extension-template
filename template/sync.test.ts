@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import { removeTemplateVersionBump, type ModuleSpec } from "./init.ts";
 import {
@@ -70,6 +71,25 @@ describe("ownership", () => {
     expect(isOwned("src/web/serviceWorker.ts", manifest, ["web"])).toBe(true);
     expect(isOwned("src/web/main.ts", manifest, ["web"])).toBe(false);
     expect(isOwned("scripts/pages/build-site.ts", manifest, ["web"])).toBe(false);
+  });
+
+  it("leaves the project's layout and build configs to the project", () => {
+    const real = JSON.parse(
+      readFileSync(new URL("modules.json", import.meta.url), "utf8"),
+    ) as Manifest;
+    const all = Object.keys(real.modules);
+    for (const path of [
+      "tsconfig.json",
+      "extension/src/tsconfig.json",
+      "extension/test/tsconfig.json",
+      "extension/webview/tsconfig.json",
+      "extension/webview.config.ts",
+      "src/web/tsconfig.json",
+      "web.config.ts",
+    ])
+      expect(isOwned(path, real, all), path).toBe(false);
+    for (const path of ["tsconfig.base.json", "scripts/tsconfig.json", "src/shared/tsconfig.json"])
+      expect(isOwned(path, real, all), path).toBe(true);
   });
 });
 

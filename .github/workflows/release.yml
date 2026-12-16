@@ -21,6 +21,10 @@ name: Release
 # Open VSX only trusts a publisher for an extension that already exists, so its very first
 # publish uses the OVSX_PAT secret if present; delete the secret after that release.
 #
+# With the github-updates module (scripts/distribution.ts), a release is packaged twice: the
+# marketplace build goes to the stores, the GitHub build (which can update itself from GitHub
+# Releases) to the GitHub Release. Without it, the one build goes to both.
+#
 # Pre-releases: a feat/fix/perf/revert merged into dev (or a run started by hand on dev) is
 # packaged as <major>.<minor>.<1000 + run number> of the last release (never committed),
 # flagged as a pre-release in the package. It is packaged only once CI's "CI result" check has
@@ -285,6 +289,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       vsix: ${{ steps.pack.outputs.vsix }}
+      github-vsix: ${{ steps.pack.outputs.github-vsix }}
       display-name: ${{ steps.pack.outputs.display-name }}
     env:
       KIND: ${{ needs.prepare.outputs.kind }}
@@ -331,24 +336,35 @@ jobs:
         run: bunx vp test run
 
       # A pre-release is flagged in the package itself: the stores read the flag from there,
-      # publish time is too late.
+      # publish time is too late. `vsix` is what the stores get; `github-vsix` what the GitHub
+      # Release gets: the same file, unless the github-updates module packs a GitHub build too
+      # (for releases only).
       - name: Package the extension
         id: pack
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           if [ "$KIND" = release ]; then
-            bun run build:extension --version "$VERSION"
+            bun run build:extension --version "$VERSION" --marketplace
           else
-            bun run build:extension --version "$VERSION" --pre-release
+            bun run build:extension --version "$VERSION" --marketplace --pre-release
           fi
-          echo "vsix=$(bun scripts/release.ts vsix-name "$VERSION")" >> "$GITHUB_OUTPUT"
+          vsix="$(bun scripts/release.ts vsix-name "$VERSION" --marketplace)"
+          github_vsix="$vsix"
+          if [ "$KIND" = release ] && [ -f scripts/distribution.ts ]; then
+            bun run build:extension --version "$VERSION" --out dist-extension/github
+            github_vsix="$(bun scripts/release.ts vsix-name "$VERSION")"
+            mv "dist-extension/github/$github_vsix" dist-extension/
+          fi
+          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
+          echo "github-vsix=$github_vsix" >> "$GITHUB_OUTPUT"
           echo "display-name=$(jq -r .displayName extension/package.json)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v7
         with:
           name: vsix
-          path: dist-extension/${{ steps.pack.outputs.vsix }}
+          # The store build, and the GitHub build when there is one (moved here above).
+          path: dist-extension/*.vsix
           if-no-files-found: error
 
   github-release:
@@ -370,7 +386,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           TAG: ${{ needs.prepare.outputs.tag }}
-          VSIX: ${{ needs.package.outputs.vsix }}
+          VSIX: ${{ needs.package.outputs.github-vsix }}
           DISPLAY_NAME: ${{ needs.package.outputs.display-name }}
         run: |
           gh release upload "$TAG" "$VSIX" --clobber

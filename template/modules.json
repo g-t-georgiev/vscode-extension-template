@@ -1,5 +1,5 @@
 {
-  "$comment": "Optional modules: whole files and folders, plus the manifest keys, package.json scripts and dependencies, .gitignore lines and marked lines (ending in a `module:<name>` comment) they own. `bun run init` deletes what the modules not chosen own; core files check whether a module's files exist instead of being edited. `seeds` are the project's own files once init has run: template:sync never touches them.",
+  "$comment": "Optional modules: whole files and folders, plus the manifest keys, package.json scripts and dependencies, .gitignore lines and marked lines (ending in a `module:<name>` comment) they own. `bun run init` deletes what the modules not chosen own; core files check whether a module's files exist instead of being edited. `seeds` are the project's own files once init has run: template:sync never touches them. They include the files shaped by the project's layout and build (the root and per-environment tsconfigs, which say what each environment includes and references, and the webview and web app build configs); tsconfig.base.json, which holds the compiler rules, stays the template's.",
   "seeds": [
     "README.md",
     "LICENSE",
@@ -8,6 +8,13 @@
     ".release-please-manifest.json",
     "template/project.json",
     "vite.config.ts",
+    "tsconfig.json",
+    "extension/src/tsconfig.json",
+    "extension/test/tsconfig.json",
+    "extension/webview/tsconfig.json",
+    "extension/webview.config.ts",
+    "src/web/tsconfig.json",
+    "web.config.ts",
     "extension/package.json",
     "extension/README.md",
     "extension/CHANGELOG.md",
@@ -27,7 +34,9 @@
     "src/web/main.ts",
     "src/web/style.css",
     "src/web/public/",
-    "src-tauri/"
+    "src-tauri/",
+    "scripts/distribution.ts",
+    "scripts/distribution.test.ts"
   ],
   "modules": {
     "webview": {
@@ -83,7 +92,7 @@
     "tauri": {
       "description": "A desktop app (Tauri 2) around the web app: src-tauri/, built in CI by desktop.yml (a debug compile on pull requests, installers on dev and main).",
       "requires": ["web"],
-      "paths": ["src-tauri", ".github/workflows/desktop.yml"],
+      "paths": ["src-tauri", ".github/workflows/desktop.yml", "scripts/tauri.test.ts"],
       "manifestKeys": [],
       "markedFiles": [],
       "scripts": ["tauri", "dev:desktop", "build:desktop"],
@@ -94,6 +103,17 @@
         "src-tauri/target/",
         "src-tauri/gen/"
       ]
+    },
+    "github-updates": {
+      "description": "Two builds of the extension: a GitHub build attached to each GitHub Release (for an extension that updates itself from there) and a marketplace build for the stores. scripts/distribution.ts says how their manifests differ; the update check is the project's code.",
+      "requires": [],
+      "paths": ["scripts/distribution.ts", "scripts/distribution.test.ts"],
+      "manifestKeys": [],
+      "markedFiles": [],
+      "scripts": [],
+      "dependencies": [],
+      "devDependencies": [],
+      "gitignore": []
     }
   }
 }
