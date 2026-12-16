@@ -2,6 +2,18 @@
 
 New releases are added here by release-please, from the Conventional Commits merged since the release before.
 
+## [1.1.0](https://github.com/g-t-georgiev/vscode-extension-template/compare/v1.0.0...v1.1.0) (2026-12-16)
+
+
+### Features
+
+* **template:** add the github-updates module ([#25](https://github.com/g-t-georgiev/vscode-extension-template/issues/25)) ([2362c9a](https://github.com/g-t-georgiev/vscode-extension-template/commit/2362c9a5556d20a8d6f2a0aab4960348f33e3e74))
+
+
+### Bug Fixes
+
+* **template:** leave the tsconfigs and build configs to the project ([#24](https://github.com/g-t-georgiev/vscode-extension-template/issues/24)) ([4f7e493](https://github.com/g-t-georgiev/vscode-extension-template/commit/4f7e4939a3ddfd06e8cfe3f3735b0bc3c6af6f0a))
+
 ## [1.0.0](https://github.com/g-t-georgiev/vscode-extension-template/compare/v0.1.0...v1.0.0) (2026-12-13)
 
 
