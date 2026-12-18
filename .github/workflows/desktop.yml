@@ -1,12 +1,16 @@
 name: Desktop
 
-# The tauri module: compiles the desktop app (src-tauri/, around the web app in src/web/). Rust is
+# The tauri module: compiles the desktop app (src-tauri/, around the web app). Rust is
 # needed only here and on a machine that runs `bun run dev:desktop`.
 #
 # - Pull requests that touch the app or its build: one quick Linux compile (debug, no installers).
 # - Pushes to dev: the same compile, which saves the debug cache pull requests start from.
 # - Pushes to dev and main, and manual runs: release builds with installers on Windows, macOS and
 #   Linux, uploaded as artifacts.
+#
+# What counts as a change to the app: everything except documentation, the extension (extension/),
+# the agent files and the other workflows, so the triggers fit any project's layout. Markdown under
+# src/ is the app's (sample documents, say). Patterns apply in order: a later one re-includes.
 #
 # Caches: pull requests only restore them; dev, main and manual runs save them. A cache saved by a
 # pull request is visible to that pull request only, and the 10 GB limit fills fast otherwise.
@@ -15,21 +19,28 @@ on:
   push:
     branches: [main, dev]
     paths:
-      - "src/web/**"
-      - "src/shared/**"
-      - "src-tauri/**"
-      - "web.config.ts"
-      - "package.json"
-      - "bun.lock"
+      - "**"
+      - "!**/*.md"
+      - "!docs/**"
+      - "!LICENSE"
+      - "!.claude/**"
+      - "!.agents/**"
+      - "!extension/**"
+      - "!.github/**"
+      - "src/**"
       - ".github/workflows/desktop.yml"
   pull_request:
+    # The same list as for push.
     paths:
-      - "src/web/**"
-      - "src/shared/**"
-      - "src-tauri/**"
-      - "web.config.ts"
-      - "package.json"
-      - "bun.lock"
+      - "**"
+      - "!**/*.md"
+      - "!docs/**"
+      - "!LICENSE"
+      - "!.claude/**"
+      - "!.agents/**"
+      - "!extension/**"
+      - "!.github/**"
+      - "src/**"
       - ".github/workflows/desktop.yml"
   workflow_dispatch:
 
