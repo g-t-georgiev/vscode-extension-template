@@ -18,7 +18,7 @@ export const PUBLISH_VARIABLES = ["PUBLISH_MARKETPLACE", "PUBLISH_OPENVSX", "PUB
 
 /** One difference between the live setting and the wanted one. */
 export interface Change {
-  /** What it is about, e.g. `repo.allow_rebase_merge` or `ruleset "Require CI"`. */
+  /** What it is about, e.g. `repo.allow_rebase_merge` or `ruleset "protect-main"`. */
   what: string;
   from: unknown;
   to: unknown;
@@ -34,7 +34,7 @@ export function repoSettings(repo: string): Record<string, unknown> {
     merge_commit_title: "PR_TITLE",
     merge_commit_message: "BLANK",
     allow_rebase_merge: false,
-    delete_branch_on_merge: false,
+    delete_branch_on_merge: true,
     ...(repo.toLowerCase() === TEMPLATE_REPO ? { is_template: true } : {}),
   };
 }
@@ -65,37 +65,58 @@ export interface Ruleset {
   rules: { type: string; parameters?: Record<string, unknown> }[];
 }
 
+/** The deploy key the release workflow's `sync-dev` job pushes dev with, and its secret. */
+export const DEV_SYNC_KEY_TITLE = "sync-dev";
+export const DEV_SYNC_SECRET = "SYNC_DEV_KEY";
+
+/** Deploy keys may bypass the branch rulesets: `sync-dev` pushes dev with one. */
+const DEPLOY_KEY_BYPASS = { actor_id: null, actor_type: "DeployKey", bypass_mode: "always" };
+
+/** Rulesets of earlier template versions, deleted by `setup:repo --apply`. */
+export const RETIRED_RULESETS = ["Protected branches", "Require CI"];
+
 /**
- * The two rulesets, active with no bypass (rulesets made in GitHub's UI start out disabled):
- * - "Protected branches": dev and main can't be deleted or force-pushed.
- * - "Require CI": main takes only commits whose "CI result" passed. Not on dev: the release
- *   workflow's `sync-dev` job pushes dev with GITHUB_TOKEN, which can't bypass a ruleset.
+ * The two rulesets, one per permanent branch, both active:
+ * - Neither branch can be deleted or force-pushed.
+ * - Each changes only through a pull request whose "CI result" passed, merged the one way its
+ *   branch allows: squash into dev (one commit per work PR), a merge commit into main (dev →
+ *   main, release-please's release PR, a hotfix). So the wrong merge button can't be pressed.
+ * - Deploy keys bypass both: `sync-dev` brings dev up to date with main by pushing with one
+ *   (GITHUB_TOKEN can't bypass a ruleset, and a squashed main → dev PR would lose main's
+ *   history).
  */
 export function rulesets(): Ruleset[] {
-  const base = { target: "branch" as const, enforcement: "active" as const, bypass_actors: [] };
-  return [
-    {
-      ...base,
-      name: "Protected branches",
-      conditions: { ref_name: { include: ["refs/heads/dev", "refs/heads/main"], exclude: [] } },
-      rules: [{ type: "deletion" }, { type: "non_fast_forward" }],
-    },
-    {
-      ...base,
-      name: "Require CI",
-      conditions: { ref_name: { include: ["refs/heads/main"], exclude: [] } },
-      rules: [
-        {
-          type: "required_status_checks",
-          parameters: {
-            do_not_enforce_on_create: true,
-            required_status_checks: [{ context: CI_CHECK, integration_id: GITHUB_ACTIONS_APP_ID }],
-            strict_required_status_checks_policy: false,
-          },
+  const protect = (branch: string, method: "squash" | "merge"): Ruleset => ({
+    name: `protect-${branch}`,
+    target: "branch",
+    enforcement: "active",
+    bypass_actors: [DEPLOY_KEY_BYPASS],
+    conditions: { ref_name: { include: [`refs/heads/${branch}`], exclude: [] } },
+    rules: [
+      { type: "deletion" },
+      { type: "non_fast_forward" },
+      {
+        type: "pull_request",
+        parameters: {
+          allowed_merge_methods: [method],
+          dismiss_stale_reviews_on_push: false,
+          require_code_owner_review: false,
+          require_last_push_approval: false,
+          required_approving_review_count: 0,
+          required_review_thread_resolution: true,
         },
-      ],
-    },
-  ];
+      },
+      {
+        type: "required_status_checks",
+        parameters: {
+          do_not_enforce_on_create: true,
+          required_status_checks: [{ context: CI_CHECK, integration_id: GITHUB_ACTIONS_APP_ID }],
+          strict_required_status_checks_policy: false,
+        },
+      },
+    ],
+  });
+  return [protect("dev", "squash"), protect("main", "merge")];
 }
 
 /** A ruleset reduced to the fields this script owns, in a stable order, for comparing. */
@@ -118,10 +139,30 @@ export function comparableRuleset(ruleset: Ruleset): Ruleset {
   };
 }
 
+/**
+ * `live` with each rule's parameters cut down to the ones `wanted` sets for that rule: GitHub adds
+ * parameters over time (and returns their defaults), which this script leaves alone.
+ */
+function ownedParameters(live: Ruleset, wanted: Ruleset): Ruleset {
+  return {
+    ...live,
+    rules: (live.rules ?? []).map((rule) => {
+      const own = wanted.rules.find((w) => w.type === rule.type)?.parameters;
+      if (!rule.parameters || !own) return rule;
+      return {
+        ...rule,
+        parameters: Object.fromEntries(
+          Object.entries(rule.parameters).filter(([key]) => key in own),
+        ),
+      };
+    }),
+  };
+}
+
 /** What differs between a live ruleset (undefined when missing) and the wanted one. */
 export function rulesetChange(live: Ruleset | undefined, wanted: Ruleset): Change | null {
   if (!live) return { what: `ruleset "${wanted.name}"`, from: "missing", to: "created" };
-  const a = comparableRuleset(live);
+  const a = comparableRuleset(ownedParameters(live, wanted));
   const b = comparableRuleset(wanted);
   if (sameJson(a, b)) return null;
   const fields = (Object.keys(b) as (keyof Ruleset)[]).filter((key) => !sameJson(a[key], b[key]));
@@ -164,6 +205,6 @@ export function manualSteps(): string[] {
     "Open VSX: the namespace exists. For the first publish add the OVSX_PAT secret, release once, then register trusted publishing for release.yml and delete the secret.",
     "Set PUBLISH_MARKETPLACE, PUBLISH_OPENVSX (and PUBLISH_PRERELEASE for pre-releases) to true once the stores trust the workflow.",
     "In each clone: bun run hooks:install.",
-    "The first time you merge: check that the merge button says Squash and merge (it remembers the last method used).",
+    "The rulesets allow one merge method per branch (squash into dev, a merge commit into main), so the merge button offers only the right one.",
   ];
 }

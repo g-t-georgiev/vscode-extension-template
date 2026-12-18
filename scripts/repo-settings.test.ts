@@ -10,7 +10,7 @@ import {
   TEMPLATE_REPO,
 } from "./repo-settings.ts";
 
-const [protectedBranches, requireCi] = rulesets();
+const [protectDev, protectMain] = rulesets();
 
 /** A ruleset as GitHub returns it: extra fields, keys and branches in another order. */
 function asLive(ruleset: Ruleset): Ruleset & Record<string, unknown> {
@@ -50,43 +50,75 @@ describe("repo settings", () => {
 });
 
 describe("rulesets", () => {
-  it("are active, without bypass, and require CI result from GitHub Actions on main only", () => {
+  const rule = (ruleset: Ruleset, type: string) =>
+    ruleset.rules.find((r) => r.type === type)?.parameters;
+
+  it("protect dev and main, active, with deploy keys (sync-dev) as the only bypass", () => {
+    expect(protectDev.conditions.ref_name.include).toEqual(["refs/heads/dev"]);
+    expect(protectMain.conditions.ref_name.include).toEqual(["refs/heads/main"]);
     for (const ruleset of rulesets()) {
       expect(ruleset.enforcement).toBe("active");
-      expect(ruleset.bypass_actors).toEqual([]);
+      expect(ruleset.bypass_actors).toEqual([
+        { actor_id: null, actor_type: "DeployKey", bypass_mode: "always" },
+      ]);
+      expect(ruleset.rules.map((r) => r.type)).toEqual(
+        expect.arrayContaining(["deletion", "non_fast_forward"]),
+      );
+      expect(rule(ruleset, "required_status_checks")).toMatchObject({
+        required_status_checks: [{ context: "CI result", integration_id: 15368 }],
+        strict_required_status_checks_policy: false,
+      });
     }
-    expect(requireCi.conditions.ref_name.include).toEqual(["refs/heads/main"]);
-    expect(requireCi.rules[0].parameters).toMatchObject({
-      required_status_checks: [{ context: "CI result", integration_id: 15368 }],
-      strict_required_status_checks_policy: false,
-      do_not_enforce_on_create: true,
-    });
   });
 
-  it("match a live copy with extra fields and another order", () => {
-    expect(rulesetChange(asLive(protectedBranches), protectedBranches)).toBeNull();
-    expect(rulesetChange(asLive(requireCi), requireCi)).toBeNull();
+  it("allow one merge method each: squash into dev, a merge commit into main", () => {
+    expect(rule(protectDev, "pull_request")?.allowed_merge_methods).toEqual(["squash"]);
+    expect(rule(protectMain, "pull_request")?.allowed_merge_methods).toEqual(["merge"]);
+  });
+
+  it("match a live copy with extra fields, parameters GitHub added and another order", () => {
+    expect(rulesetChange(asLive(protectDev), protectDev)).toBeNull();
+    const live = asLive(protectMain);
+    live.rules = live.rules.map((r) =>
+      r.type === "pull_request"
+        ? { ...r, parameters: { ...r.parameters, required_reviewers: [], new_option: true } }
+        : r,
+    );
+    expect(rulesetChange(live, protectMain)).toBeNull();
   });
 
   it("are created when missing", () => {
-    expect(rulesetChange(undefined, requireCi)).toEqual({
-      what: 'ruleset "Require CI"',
+    expect(rulesetChange(undefined, protectMain)).toEqual({
+      what: 'ruleset "protect-main"',
       from: "missing",
       to: "created",
     });
   });
 
   it("name the fields that drifted", () => {
-    const disabled = { ...asLive(requireCi), enforcement: "disabled" as const };
-    expect(rulesetChange(disabled, requireCi)).toEqual({
-      what: 'ruleset "Require CI" (enforcement)',
+    const disabled = { ...asLive(protectMain), enforcement: "disabled" as const };
+    expect(rulesetChange(disabled, protectMain)).toEqual({
+      what: 'ruleset "protect-main" (enforcement)',
       from: { enforcement: "disabled" },
       to: { enforcement: "active" },
     });
-    const noForcePushRule = { ...protectedBranches, rules: [{ type: "deletion" }] };
-    expect(rulesetChange(noForcePushRule, protectedBranches)?.what).toBe(
-      'ruleset "Protected branches" (rules)',
-    );
+    const otherCheck = {
+      ...protectDev,
+      rules: protectDev.rules.map((r) =>
+        r.type === "required_status_checks"
+          ? {
+              ...r,
+              parameters: {
+                ...r.parameters,
+                required_status_checks: [
+                  { context: "Check, test and build", integration_id: 15368 },
+                ],
+              },
+            }
+          : r,
+      ),
+    };
+    expect(rulesetChange(otherCheck, protectDev)?.what).toBe('ruleset "protect-dev" (rules)');
   });
 });
 
