@@ -66,3 +66,4 @@ The rules for coding agents (Claude Code reads them through `CLAUDE.md`). The bl
 The sample extension of the template: a **Say Hello** command that counts greetings in a status bar item, and **Reset Greeting Count**. `extension/src/extension.ts` registers both; the messages come from `src/shared/greeting.ts`.
 
 - Scopes in use: `extension`, `shared`, `scripts`, `template`, `ci`, `deps`, `skills`.
+- Releases: in this repository `ci` and `build` changes also make the changelog and release the template, since workflows and build scripts are what projects sync from it. `init` hides those sections again in a new project, where only `feat`/`fix`/`perf`/`revert` release.

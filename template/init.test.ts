@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vite-plus/test";
 import {
   agentsWithProject,
@@ -9,6 +10,7 @@ import {
   parseModules,
   projectReadme,
   removeMarkedLines,
+  removeTemplateVersionBump,
   replaceAll,
 } from "./init.ts";
 
@@ -124,5 +126,28 @@ describe("seed documents", () => {
     expect(result).toContain("My Extension: describe");
     expect(result).not.toContain("old");
     expect(agentsWithProject(result, "My Extension")).toBe(result);
+  });
+});
+
+describe("the release config init leaves", () => {
+  const config = removeTemplateVersionBump(
+    readFileSync(new URL("../release-please-config.json", import.meta.url), "utf8"),
+  );
+  const sections = (
+    JSON.parse(config) as {
+      packages: Record<string, { "changelog-sections": { type: string; hidden?: boolean }[] }>;
+    }
+  ).packages["."]["changelog-sections"];
+  const hidden = (type: string) => sections.find((s) => s.type === type)?.hidden === true;
+
+  it("releases the extension only for changes its users get", () => {
+    for (const type of ["feat", "fix", "perf", "revert"]) expect(hidden(type), type).toBe(false);
+    for (const type of ["ci", "build", "docs", "chore", "test", "refactor", "style"])
+      expect(hidden(type), type).toBe(true);
+  });
+
+  it("drops the template's own release settings", () => {
+    expect(config).not.toContain("templateVersion");
+    expect(config).not.toContain('"release-as"');
   });
 });
