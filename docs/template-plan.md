@@ -308,6 +308,12 @@ The script prints what stays manual, in order:
 ## 4. Migration (separate from the template build)
 
 ### markdown-studio
+
+**Done (2026-12-18), on template v1.1.2.** markdown-studio PRs #99–#115: every step below, then the template's sync and settings tooling (#111), `AGENTS.md` (#112) and the smoke test on the template's harness (#115). `template:sync --check` and `setup:repo --check` report no drift. Changes from the plan:
+- The desktop app (`tauri` module) was dropped (#114): modules `webview, web, pages, github-updates`.
+- `setup:repo --check` reports nothing missing: the `PUBLISH_*` variables exist (as `false`), and the rulesets are the template's v1.1.2 ones (protect-dev, protect-main, the `sync-dev` deploy key).
+- The template took fixes the migration found: the release-please config as a seed (v1.1.1), `desktop.yml` triggers for any layout (v1.1.2), and one merge method per branch with a deploy key for `sync-dev` (v1.1.2).
+
 1. `vscode/` → `extension/`.
    - Move the webview app from `src/vscode/` to `extension/webview/` or keep it under `src/`. Its app code is the product, so keep it in `src/` and put only the entry in `extension/webview/`.
    - Update the scripts, workflows, CLAUDE.md and `versions.test.ts`.
