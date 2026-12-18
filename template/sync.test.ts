@@ -86,6 +86,7 @@ describe("ownership", () => {
       "extension/webview.config.ts",
       "src/web/tsconfig.json",
       "web.config.ts",
+      "release-please-config.json",
     ])
       expect(isOwned(path, real, all), path).toBe(false);
     for (const path of ["tsconfig.base.json", "scripts/tsconfig.json", "src/shared/tsconfig.json"])
@@ -130,15 +131,11 @@ describe("prepare", () => {
     expect(prepare("repo == 'sample-ext'", "ci.yml", context([]))).toBe("repo == 'sample-ext'");
   });
 
-  it("keeps the project's own name, version and release-please starting point", () => {
+  it("keeps the project's own name and version", () => {
     const pkg = `{\n  "name": "sample-ext",\n  "version": "0.9.0"\n}`;
     expect(
       prepare(pkg, "package.json", context([], `{\n  "name": "my-ext",\n  "version": "2.3.4"\n}`)),
     ).toBe(`{\n  "name": "my-ext",\n  "version": "2.3.4"\n}`);
-    const config = `{ "bootstrap-sha": "aaa" }`;
-    expect(
-      prepare(config, "release-please-config.json", context([], `{ "bootstrap-sha": "bbb" }`)),
-    ).toBe(`{ "bootstrap-sha": "bbb" }`);
   });
 });
 
