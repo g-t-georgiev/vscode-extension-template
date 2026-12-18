@@ -79,7 +79,7 @@ Optional parts are whole files and folders, listed in `template/modules.json` wi
 - release-please's PR updates run CI only after someone clicks **Approve workflows to run**; the Release workflow says so in a comment on the PR, with a link to the held run.
 - Merging the release PR tags `vX.Y.Z`; `release.yml` checks the tag, packages the .vsix once and attaches it to the GitHub Release (with the `github-updates` module: the GitHub build to the release, the marketplace build to the stores). Publishing to the Visual Studio Marketplace and Open VSX uses trusted publishing (no stored tokens) and is switched on per store with the repository variables `PUBLISH_MARKETPLACE` and `PUBLISH_OPENVSX`.
 - A `feat`/`fix`/`perf`/`revert` merged into `dev` is packaged as a pre-release `<major>.<minor>.<1000 + run>` once CI has passed on it; it is published only with `PUBLISH_PRERELEASE=true`.
-- After every push to `main`, the `sync-dev` job brings `dev` up to date (fast-forward, or a merge commit; never forced).
+- After every push to `main`, the `sync-dev` job brings `dev` up to date (fast-forward, or a merge commit; never forced). `dev` takes only pull requests, so it pushes with the `sync-dev` deploy key (secret `SYNC_DEV_KEY`), which the rulesets let through. Commits it brings from `main` never build a pre-release.
 - The changelog seed has a `## 0.0.0` entry on purpose: release-please inserts each release above the first version heading it finds, and without one it would push the intro below the first release. The changelog and the manifest are excluded from `vp fmt`, since release-please writes them in its own format.
 
 ## Repo settings
@@ -87,10 +87,11 @@ Optional parts are whole files and folders, listed in `template/modules.json` wi
 `bun run setup:repo [--repo owner/name] [--check | --apply]` sets a repo's GitHub settings with `gh api` (it needs `gh` signed in with admin rights). Without a flag it only shows what would change. Each step reads first and changes only what differs, so `--apply` twice changes nothing the second time.
 
 1. Branches: `dev` exists (created from `main` if missing) and is the default branch.
-2. Merges: squash and merge commits on, both titled from the PR title with a blank body; rebase off; head branches not deleted on merge; `is_template` for the template's own repo only.
+2. Merges: squash and merge commits on, both titled from the PR title with a blank body; rebase off; head branches deleted on merge (the rulesets keep `dev` and `main`); `is_template` for the template's own repo only.
 3. Workflow permissions: read-only token; workflows may create and approve PRs (release-please needs this).
-4. Rulesets, active with no bypass: "Protected branches" (`dev` and `main`: no deletion or force push) and "Require CI" (`main`: `CI result` from GitHub Actions).
-5. `PUBLISH_MARKETPLACE`, `PUBLISH_OPENVSX`, `PUBLISH_PRERELEASE`: created as `false` when missing, never overwritten.
-6. Only with `.github/workflows/pages.yml`: Pages built by a workflow, and a `github-pages` environment that deploys from `main` only.
+4. Rulesets "protect-dev" and "protect-main", active: no deletion or force push; changes only through a pull request whose `CI result` (from GitHub Actions) passed, merged by squash into `dev` and by merge commit into `main`; deploy keys bypass. The rulesets of earlier template versions ("Protected branches", "Require CI") are deleted once the new ones are in place.
+5. Dev sync key: a write deploy key `sync-dev` and its private half in the `SYNC_DEV_KEY` secret, for the Release workflow's `sync-dev` job. `--apply` makes a new pair with `ssh-keygen`; the private key goes straight into the secret.
+6. `PUBLISH_MARKETPLACE`, `PUBLISH_OPENVSX`, `PUBLISH_PRERELEASE`: created as `false` when missing, never overwritten.
+7. Only with `.github/workflows/pages.yml`: Pages built by a workflow, and a `github-pages` environment that deploys from `main` only.
 
-It then lists what stays manual: the store publishers and trusted publishing, the `PUBLISH_*` switches, `bun run hooks:install` in each clone, and checking the merge button the first time.
+It then lists what stays manual: the store publishers and trusted publishing, the `PUBLISH_*` switches and `bun run hooks:install` in each clone.
