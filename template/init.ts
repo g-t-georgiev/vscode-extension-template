@@ -145,12 +145,18 @@ ${displayName}: describe the extension here (what it does, its main parts, and w
 
 /**
  * release-please-config.json without what only the template's own releases use: the extra-files
- * entry that bumps templateVersion, and a `release-as` pinning the template's next version.
+ * entry that bumps templateVersion, a `release-as` pinning the template's next version, and the
+ * visible `ci` and `build` changelog sections. Workflow and build changes are what a template's
+ * users sync, so they release the template; an extension's users get nothing from them.
  */
 export function removeTemplateVersionBump(config: string): string {
   return config
     .replace(/\n\s*"release-as": "[^"]*",?/, "")
-    .replace(/\n\s*"extra-files": \[[^\]]*"template\/project\.json"[^\]]*\],?/, "");
+    .replace(/\n\s*"extra-files": \[[^\]]*"template\/project\.json"[^\]]*\],?/, "")
+    .replace(
+      /\{ "type": "(ci|build)", "section": "([^"]*)" \}/g,
+      '{ "type": "$1", "section": "$2", "hidden": true }',
+    );
 }
 
 export const CHANGELOG_SEED = `# Changelog
