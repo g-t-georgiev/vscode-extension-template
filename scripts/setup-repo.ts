@@ -12,15 +12,21 @@
  * admin rights on the repo.
  */
 import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { parseArgs } from "node:util";
 import {
   type Change,
+  DEV_SYNC_KEY_TITLE,
+  DEV_SYNC_SECRET,
   fieldChanges,
   manualSteps,
   missingVariables,
   PAGES_BRANCH_POLICY,
   PAGES_BRANCHES,
   repoSettings,
+  RETIRED_RULESETS,
   type Ruleset,
   rulesetChange,
   rulesets,
@@ -124,7 +130,7 @@ function rulesetSteps(): Step[] {
     id: number;
     name: string;
   }[];
-  return rulesets().map((wanted) => {
+  const current = rulesets().map((wanted): Step => {
     const found = list.find((r) => r.name === wanted.name);
     const live = found ? (api(`${R}/rulesets/${found.id}`) as Ruleset) : undefined;
     const change = rulesetChange(live, wanted);
@@ -137,6 +143,64 @@ function rulesetSteps(): Step[] {
           : api(`${R}/rulesets`, "POST", wanted),
     };
   });
+  // After the current ones, so the branches are never left unprotected in between.
+  const retired = list.filter((r) => RETIRED_RULESETS.includes(r.name));
+  const cleanup: Step = {
+    title: "Retired rulesets",
+    changes: retired.map((r) => ({ what: `ruleset "${r.name}"`, from: "active", to: "deleted" })),
+    apply: () => {
+      for (const r of retired) api(`${R}/rulesets/${r.id}`, "DELETE");
+    },
+  };
+  return [...current, cleanup];
+}
+
+/**
+ * The deploy key `sync-dev` pushes dev with (dev only takes pull requests; deploy keys bypass
+ * that), and the secret holding its private half. --apply makes a new key pair with ssh-keygen,
+ * adds the public half as a write deploy key and stores the private half as the secret; the key
+ * never touches the disk outside a temporary folder. A key or secret on its own is replaced.
+ */
+function devSyncKeyStep(): Step {
+  const keys = api(`${R}/keys?per_page=100`) as { id: number; title: string; read_only: boolean }[];
+  const key = keys.find((k) => k.title === DEV_SYNC_KEY_TITLE);
+  const secret = api(`${R}/actions/secrets/${DEV_SYNC_SECRET}`) !== NOT_FOUND;
+  const changes: Change[] = [];
+  if (!key || key.read_only || !secret)
+    changes.push({
+      what: `deploy key "${DEV_SYNC_KEY_TITLE}" and secret ${DEV_SYNC_SECRET}`,
+      from: !key ? "missing" : key.read_only ? "read-only key" : "no secret",
+      to: "write key, secret set",
+    });
+  return {
+    title: "Dev sync key",
+    changes,
+    apply: () => {
+      const dir = mkdtempSync(join(tmpdir(), "sync-dev-key-"));
+      try {
+        const file = join(dir, "key");
+        const gen = spawnSync(
+          "ssh-keygen",
+          ["-t", "ed25519", "-N", "", "-C", `${DEV_SYNC_KEY_TITLE}@${repo}`, "-f", file, "-q"],
+          { encoding: "utf8" },
+        );
+        if (gen.status !== 0) fail(`ssh-keygen failed:\n${gen.stderr || gen.error?.message}`);
+        if (key) api(`${R}/keys/${key.id}`, "DELETE");
+        api(`${R}/keys`, "POST", {
+          title: DEV_SYNC_KEY_TITLE,
+          key: readFileSync(`${file}.pub`, "utf8").trim(),
+          read_only: false,
+        });
+        const set = spawnSync("gh", ["secret", "set", DEV_SYNC_SECRET, "--repo", repo], {
+          encoding: "utf8",
+          input: readFileSync(file, "utf8"),
+        });
+        if (set.status !== 0) fail(`gh secret set ${DEV_SYNC_SECRET} failed:\n${set.stderr}`);
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    },
+  };
 }
 
 function variablesStep(): Step {
@@ -213,6 +277,7 @@ const steps = [
   repoStep(live),
   actionsStep(),
   ...rulesetSteps(),
+  devSyncKeyStep(),
   variablesStep(),
   pagesStep(live.default_branch),
 ].filter((step): step is Step => step !== null);

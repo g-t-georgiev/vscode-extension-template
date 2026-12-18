@@ -36,8 +36,9 @@ The rules for coding agents (Claude Code reads them through `CLAUDE.md`). The bl
 - Every work branch starts from an up-to-date `origin/dev` (`git fetch origin && git switch -c <branch> origin/dev`) and its pull request targets `dev` (`gh pr create --base dev`), even when a tool proposes `main`.
 - Branch names follow [Conventional Branch](https://conventional-branch.github.io): `feature/`, `fix/` (or `bugfix/`), `hotfix/`, `chore/`, then a short lowercase-hyphenated description. No `release/` branches: release-please releases. If a tool names a branch `claude/…`, rename it (`git branch -m <type>/<description>`) before the first push: renaming a branch that has an open pull request closes it.
 - Work pull requests are **squash-merged**: the PR title becomes the one commit on `dev`, with a **blank body**. So the title must be a Conventional Commit header (`feat(scope): add …`). Never put the PR description or a list of commits into the squash body: release-please reads bodies too, and `feat:`/`fix:` lines there become duplicate changelog entries.
-- `dev` reaches `main` through a pull request titled `chore: merge dev into main`, merged with a **merge commit** (blank body), never squashed and never titled `feat`/`fix`. Rebase merging is off. GitHub remembers the last merge method used: check the button on every merge.
-- A `hotfix/` branch starts from `main` and is squash-merged into `main`; the Release workflow then brings `dev` up to date.
+- `dev` reaches `main` through a pull request titled `chore: merge dev into main`, merged with a **merge commit** (blank body), never squashed and never titled `feat`/`fix`. Rebase merging is off.
+- A `hotfix/` branch starts from `main` and reaches it with a **merge commit**, so its own commits land on `main` as they are: each one a Conventional Commit (usually a single `fix(scope): …`). Title the PR `chore: merge <branch> into main` (blank body), never `fix:`, or the fix counts twice. The Release workflow then brings `dev` up to date.
+- The rulesets allow one merge method per branch: squash into `dev`, a merge commit into `main` (the release PR too). Both branches take changes only through pull requests whose `CI result` passed; only the `sync-dev` deploy key pushes directly.
 
 ## Commits and reviews
 
@@ -54,7 +55,7 @@ The rules for coding agents (Claude Code reads them through `CLAUDE.md`). The bl
 
 ## CI
 
-- `.github/workflows/ci.yml` runs on pull requests and pushes to `dev` and `main`. A docs-only change (Markdown outside `extension/` and `src/`, `docs/`, `LICENSE`, `.claude/`, `.agents/`) runs only the `docs` job (format check and the skill-mirror test); anything else runs `verify` and `extension`. **CI result** is the one required check (ruleset "Require CI" on `main`). Rename it only together with the ruleset and `.github/scripts/wait-for-ci.sh`.
+- `.github/workflows/ci.yml` runs on pull requests and pushes to `dev` and `main`. A docs-only change (Markdown outside `extension/` and `src/`, `docs/`, `LICENSE`, `.claude/`, `.agents/`) runs only the `docs` job (format check and the skill-mirror test); anything else runs `verify` and `extension`. **CI result** is the one required check (rulesets "protect-dev" and "protect-main"). Rename it only together with the ruleset and `.github/scripts/wait-for-ci.sh`.
 - `.github/workflows/insiders.yml` runs the host tests against VS Code Insiders (weekly, on pushes to `dev`, by hand). It is advisory and never blocks a merge.
 - Pull request workflows restore caches only; `dev` and `main` save them (the 10 GB cache limit fills fast otherwise). One exception: `setup-bun` has no restore-only mode, so the pull request that changes the Bun version saves its Bun binary cache once (about 50 MB, removed after 7 days unused).
 - `bun run setup:repo --check` reports drift between the repository's GitHub settings and the template's.
