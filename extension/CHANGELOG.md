@@ -2,6 +2,14 @@
 
 New releases are added here by release-please, from the Conventional Commits merged since the release before.
 
+## [1.1.2](https://github.com/g-t-georgiev/vscode-extension-template/compare/v1.1.1...v1.1.2) (2026-12-18)
+
+
+### CI
+
+* protect dev and main with one merge method each ([#35](https://github.com/g-t-georgiev/vscode-extension-template/issues/35)) ([c13b082](https://github.com/g-t-georgiev/vscode-extension-template/commit/c13b082b966d6e833b1b27580ee8d9ea2a38066b))
+* run the desktop build for any change to the app ([#34](https://github.com/g-t-georgiev/vscode-extension-template/issues/34)) ([be98a2a](https://github.com/g-t-georgiev/vscode-extension-template/commit/be98a2afbb0d87103def7a2683f1348d26dd4cff))
+
 ## [1.1.1](https://github.com/g-t-georgiev/vscode-extension-template/compare/v1.1.0...v1.1.1) (2026-12-18)
 
 
