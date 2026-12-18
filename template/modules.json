@@ -6,6 +6,7 @@
     "docs/",
     "bun.lock",
     ".release-please-manifest.json",
+    "release-please-config.json",
     "template/project.json",
     "vite.config.ts",
     "tsconfig.json",

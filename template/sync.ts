@@ -15,7 +15,7 @@
  * base, the template at the new version is "theirs", the project's file is "ours". Both template
  * versions are first prepared the way `init` prepared the project: the lines of modules this
  * project doesn't have are removed, module files get the project's identity, and the fields that
- * are the project's own (its name, version, release-please starting point) are taken from it. So only real template changes come
+ * are the project's own (its name and version) are taken from it. So only real template changes come
  * in, and a line edited here and in the template becomes a conflict with the usual markers,
  * never a silent overwrite.
  *
@@ -103,7 +103,7 @@ function withJsonString(text: string, key: string, value: string | null): string
 /**
  * The template's version of `path` prepared for this project, as `init` would have left it: the
  * lines of the modules the project doesn't have removed, the identity replaced, and the values
- * that are the project's own (its version, its release-please starting point) taken from `ours`.
+ * that are the project's own (its name and version) taken from `ours`.
  */
 export function prepare(
   text: string,
@@ -139,10 +139,7 @@ export function prepare(
   // module's files, which may carry sample code, get the project's identity.
   if (moduleOf(path, context.manifest.modules) !== null)
     result = replaceAll(result, context.identity);
-  const own: Record<string, string[]> = {
-    "package.json": ["name", "version"],
-    "release-please-config.json": ["bootstrap-sha", "package-name"],
-  };
+  const own: Record<string, string[]> = { "package.json": ["name", "version"] };
   if (context.ours !== null)
     for (const key of own[path] ?? [])
       result = withJsonString(result, key, jsonString(context.ours, key));
@@ -378,8 +375,8 @@ function sync(source: string, to: string | undefined, check: boolean): void {
         ours,
       });
       if (path === "AGENTS.md") return coreBlock(ours ?? "") !== coreBlock(expected);
-      // Mixed files: the project adds its own scripts, dependencies and settings.
-      if (path === "package.json" || path === "release-please-config.json") return false;
+      // A mixed file: the project adds its own scripts and dependencies.
+      if (path === "package.json") return false;
       return ours !== null && ours !== expected;
     });
     console.log(
