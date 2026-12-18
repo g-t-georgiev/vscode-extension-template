@@ -2,6 +2,18 @@
 
 New releases are added here by release-please, from the Conventional Commits merged since the release before.
 
+## [1.1.1](https://github.com/g-t-georgiev/vscode-extension-template/compare/v1.1.0...v1.1.1) (2026-12-18)
+
+
+### Bug Fixes
+
+* **template:** leave release-please-config.json to the project ([#30](https://github.com/g-t-georgiev/vscode-extension-template/issues/30)) ([fcca461](https://github.com/g-t-georgiev/vscode-extension-template/commit/fcca46147249a0d644ceae23f37947918aac3a1f))
+
+
+### CI
+
+* keep workflow artifacts for two days ([#29](https://github.com/g-t-georgiev/vscode-extension-template/issues/29)) ([ebf2905](https://github.com/g-t-georgiev/vscode-extension-template/commit/ebf29055351abc3173b84cdc0502644cccba32a4))
+
 ## [1.1.0](https://github.com/g-t-georgiev/vscode-extension-template/compare/v1.0.0...v1.1.0) (2026-12-16)
 
 
