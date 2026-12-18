@@ -149,7 +149,8 @@ jobs:
           name: vsix
           path: dist-extension/**/*.vsix
           if-no-files-found: error
-          retention-days: 30
+          # Artifacts are only for debugging failed runs; keep them briefly to save Actions storage.
+          retention-days: 2
 
   # Only in the template's own repository: `bun run init` for each module choice, then the same
   # checks as above on the result, so every copy a new project can start from is known to work.
